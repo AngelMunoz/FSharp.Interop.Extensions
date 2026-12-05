@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="InteropLab.Cs/InteropLab.Cs.csproj" />
+  <Project Path="InteropLab.Fs/InteropLab.Fs.fsproj" />
+  <Project Path="InteropLab.FsConsumer/InteropLab.FsConsumer.fsproj" />
+  <Project Path="InteropLab.Gs/InteropLab.Gs.gsproj" Type="f1526b4d-c1a8-4b42-b2f7-48da6f9ca033" />
+  <Project Path="InteropLab.Polyfills.Cs/InteropLab.Polyfills.Cs.csproj" />
+  <Project Path="InteropLab.Polyfills.Fs/InteropLab.Polyfills.Fs.fsproj" />
+</Solution>

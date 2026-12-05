@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- Emits nullable annotations, so that C# and G# see non-null members. -->
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\InteropLab.Fs\InteropLab.Fs.fsproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="OptionExtensions.fs" />
+    <Compile Include="ResultExtensions.fs" />
+    <Compile Include="FunctionExtensions.fs" />
+    <Compile Include="CollectionExtensions.fs" />
+    <Compile Include="AsyncExtensions.fs" />
+    <Compile Include="ModelExtensions.fs" />
+    <Compile Include="ModuleExtensions.fs" />
+  </ItemGroup>
+
+</Project>

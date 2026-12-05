@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- F# 9+: enables nullness checking and emits nullable annotations into metadata. -->
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Shapes.fs" />
+    <Compile Include="Collections.fs" />
+    <Compile Include="Options.fs" />
+    <Compile Include="Functions.fs" />
+    <Compile Include="Tuples.fs" />
+    <Compile Include="Asyncs.fs" />
+    <Compile Include="Nullability.fs" />
+    <Compile Include="Misc.fs" />
+    <Compile Include="SourceFixes.fs" />
+  </ItemGroup>
+
+</Project>
