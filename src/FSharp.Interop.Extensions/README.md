@@ -1,18 +1,24 @@
 # FSharp.Interop.Extensions
 
-Extension methods that make the types of FSharp.Core easy to **author** and to **consume** from
-C# and other CLR languages: `option`, `voption`, `Result`, `Choice`, `list`, `Map`, `Set`,
+For **consuming an F# package from outside F#** — from C#, G#, VB, or any other .NET
+language. Extension methods that make the types of FSharp.Core easy to consume from the
+language you are calling from: `option`, `voption`, `Result`, `Choice`, `list`, `Map`, `Set`,
 `Async`, events, and function values.
 
-An F# library can use these types freely in its public API. Its C# and G# callers add this one
+An F# library can use these types freely in its public API. Callers outside F# add this one
 package, instead of writing the same helpers again for each library.
+
+> **Not for F# callers.** F# already consumes F# directly, with pattern matching and the
+> `Option`/`Result` modules. Do not add this package to an F# project. If you _author_ F# and
+> want your surface to read well from other languages, use the companion skill instead:
+> `npx skills add AngelMunoz/FSharp.Interop.Extensions`
 
 ## Requirements
 
 - `net10.0`.
 - FSharp.Core 10.0.100 or later. The package depends on it.
 - C# 14 for the members in the namespace `FSharp.Interop.Extensions.CSharp`. Everything else
-  works from C#, G#, and F#.
+  works from C#, G#, and other CLR languages.
 
 ## Install
 
@@ -95,9 +101,27 @@ int applied = Functions.apply(doubleIt.ToFSharpFunc(), 21);          // 42
 ### Async
 
 ```csharp
-int sum = await Asyncs.addAsync(3, 4);                    // 7. In C#, await works directly.
-int viaTask = await Asyncs.addAsync(3, 4).AsTask();       // 7. In G#, use AsTask first.
+using var cts = new CancellationTokenSource();
+
+int sum = await Asyncs.addAsync(3, 4);                                // 7. In C#, await works directly (no token).
+int viaTask = await Asyncs.addAsync(3, 4).AsTask(cts.Token);          // 7. Thread pool start; forwards CancellationToken.
+int immediate = await Asyncs.addAsync(3, 4).StartImmediateAsTask(cts.Token); // 7. Starts on calling thread; works in G# too.
+int sync = Asyncs.addAsync(3, 4).RunSynchronously(TimeSpan.FromSeconds(5), cts.Token); // 7.
+
+// Cold, cancellation-aware Task -> F# Async: F#'s implicit CancellationToken reaches the lambda.
+var cancellable = AsyncExtensions.FromTask(async ct =>
+{
+    await Task.Delay(1, ct);
+    return 42;
+});
+int fromFactory = await cancellable.StartImmediateAsTask(cts.Token);  // 42
 ```
+
+Prefer the `CancellationToken` overloads whenever cancellation matters, and prefer
+`AsyncExtensions.FromTask(ct => ...)` (or `factory.ToAsync()`) over `task.ToAsync()` so F#'s
+implicit cancellation token reaches the underlying .NET task. `Start`, `StartImmediate`,
+`StartWithContinuations`, `Ignore`, and `Catch` are also available with `CancellationToken`
+overloads.
 
 ### Events
 
@@ -112,7 +136,7 @@ An F# list is an `IReadOnlyList<T>`, a Map is an `IReadOnlyDictionary<TKey, TVal
 is an `IReadOnlyCollection<T>`. `foreach`, the indexer, LINQ, `TryGetValue`, and `Count` work
 directly.
 
-## Author
+## Create values
 
 ### Lists, maps, and sets
 
@@ -174,7 +198,7 @@ var error = FSharpResult<int, string>.Error("bad");
 
 ## What is in the package
 
-| F# type                 | Read and consume                                                                                                                                           | Author                                                            |
+| F# type                 | Read and consume                                                                                                                                           | Create values                                                     |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | `option`                | `IsSome`, `IsNone`, `TryGetValue`, `GetValueOrDefault`, `Where`, `Map`, `Bind`, `Match`, `Iterate`, `ToEnumerable`, `ToNullable`, `ToObj`, `ToValueOption` | `Some`, `None`, `OfNullable`, `OfObj`, `ToOption`                 |
 | `voption`               | `IsSome`, `IsNone`, `TryGetValue`, `GetValueOrDefault`, `Where`, `Map`, `Bind`, `Match`, `Iterate`, `ToEnumerable`, `ToNullable`, `ToObj`, `ToOption`      | `Some`, `None`, `OfNullable`, `OfObj`, `ToValueOption`            |
@@ -184,7 +208,7 @@ var error = FSharpResult<int, string>.Error("bad");
 | `list`                  | `foreach`, the indexer, and LINQ work directly                                                                                                             | `ToFSharpList`, `Cons`, a collection expression                   |
 | `Map`                   | `IReadOnlyDictionary` works directly                                                                                                                       | `ToFSharpMap` from pairs or tuples                                |
 | `Set`                   | `IReadOnlyCollection` works directly                                                                                                                       | `ToFSharpSet`, a collection expression                            |
-| `Async`                 | `AsTask`, and `await` in C#                                                                                                                                | `ToAsync` from `Task` or `Task<T>`                                |
+| `Async`                 | `AsTask` (+ `TaskCreationOptions`, `CancellationToken`), `StartImmediateAsTask`, `RunSynchronously` (+ `TimeSpan`, `CancellationToken`), `Start`, `StartImmediate`, `StartWithContinuations`, `Ignore`, `Catch`, and `await` in C# | `ToAsync` (`Task`, `Task<T>`, `Func<...>`) and `FromTask` (cold & cancellation-aware) |
 | events                  | `Subscribe` for events that are not CLI events                                                                                                             |                                                                   |
 | `IObserver<T>`          | `ActionObserver<T>` makes one from delegates                                                                                                               |                                                                   |
 
@@ -202,21 +226,15 @@ var error = FSharpResult<int, string>.Error("bad");
   `Map.ofSeq`.
 - **`await` starts the computation.** An F# `Async` value is a description of a computation. To
   await the same value twice runs it twice.
-- **F# code does not need this package.** F# libraries expose F#-idiomatic APIs and F# callers
-  have pattern matching. `TryGetValue`, `TryGetOk`, and `TryGetError` use `[MaybeNullWhen(false)]`
-  in the shape of `Dictionary<TKey, TValue>.TryGetValue` so nullable C# payloads keep their
-  nullability.
+- **This package is not for F# projects.** F# callers use the F#-idiomatic API of the library
+  directly. `TryGetValue`, `TryGetOk`, and `TryGetError` use `[MaybeNullWhen(false)]`
+  in the shape of `Dictionary<TKey, TValue>.TryGetValue` so nullable payloads in your language
+  keep their nullability.
 
-## For the author of an F# library
+## Writing F# instead of consuming it?
 
-This package covers the types of FSharp.Core. Three things are specific to each library, and
-only the F# source can do them:
-
-- A **delegate overload** next to each public function-typed parameter, so that a lambda goes
-  into the call without `ToFSharpFunc`.
-- `[<CompiledName>]`, and `[<Optional>]` on each `?` argument, so that names read naturally and
-  optional arguments can be left out in the other languages.
-- A **`Match`** for each public union, and copy helpers for each public record.
-
-The repository has the guide for these, with a rule and an example for each. It is also a skill for
-a coding agent, in `.agents/skills/fsharp-clr-agnostic-api`: [InteropLab](https://github.com/AngelMunoz/InteropLab).
+Wrong document — this package is only for consuming F# from another language. If you author an
+F# library and want its surface to read well from C#, G#, and other CLR languages, install the
+companion skill (`npx skills add AngelMunoz/FSharp.Interop.Extensions`). It covers what only
+the F# source can do — delegate twins, `[<CompiledName>]`, `[<Optional>]`, per-union `Match`,
+and copy helpers — in [FSharp.Interop.Extensions](https://github.com/AngelMunoz/FSharp.Interop.Extensions).

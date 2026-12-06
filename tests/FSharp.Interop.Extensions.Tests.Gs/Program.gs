@@ -7,6 +7,7 @@ package FSharp.Interop.Extensions.Tests.Gs
 import System
 import System.Collections.Generic
 import System.Linq
+import System.Threading
 import System.Threading.Tasks
 import InteropLab.Fs
 import FSharp.Interop.Extensions
@@ -179,9 +180,64 @@ async func AsyncChecks() int32 {
     var failures = 0
     let started = await Asyncs.addAsync(3, 4).AsTask()
     failures = failures + Check(started == 7, "await AsTask")
+    let withToken = await Asyncs.addAsync(3, 4).AsTask(CancellationToken.None)
+    failures = failures + Check(withToken == 7, "await AsTask with CancellationToken")
+    let withOptions = await Asyncs.addAsync(3, 4).AsTask(TaskCreationOptions.None)
+    failures = failures + Check(withOptions == 7, "await AsTask with TaskCreationOptions")
+    let withBoth = await Asyncs.addAsync(3, 4).AsTask(TaskCreationOptions.None, CancellationToken.None)
+    failures = failures + Check(withBoth == 7, "await AsTask with TaskCreationOptions and CancellationToken")
+
+    let immediate = await Asyncs.addAsync(3, 4).StartImmediateAsTask()
+    failures = failures + Check(immediate == 7, "await StartImmediateAsTask")
+    let immediateToken = await Asyncs.addAsync(3, 4).StartImmediateAsTask(CancellationToken.None)
+    failures = failures + Check(immediateToken == 7, "await StartImmediateAsTask with CancellationToken")
+
+    failures = failures + Check(Asyncs.addAsync(3, 4).RunSynchronously() == 7, "RunSynchronously")
+    failures = failures + Check(Asyncs.addAsync(3, 4).RunSynchronously(CancellationToken.None) == 7, "RunSynchronously with CancellationToken")
+    failures = failures + Check(Asyncs.addAsync(3, 4).RunSynchronously(TimeSpan.FromSeconds(5.0)) == 7, "RunSynchronously with TimeSpan")
+    failures = failures + Check(Asyncs.addAsync(3, 4).RunSynchronously(TimeSpan.FromSeconds(5.0), CancellationToken.None) == 7, "RunSynchronously with TimeSpan and CancellationToken")
+
     let unitAsync = Task.CompletedTask.ToAsync()
     let _ = await unitAsync.AsTask()
     failures = failures + Check(true, "non-generic Task ToAsync")
+
+    let cts = CancellationTokenSource()
+    let cancellable Func[CancellationToken, Task[int32]] = (ct CancellationToken) -> Task.FromResult(if ct == cts.Token { 42 } else { 0 })
+    let forwarded = await cancellable.ToAsync().StartImmediateAsTask(cts.Token)
+    failures = failures + Check(forwarded == 42, "cancellable Func ToAsync forwards CancellationToken")
+    cts.Dispose()
+
+    let _ = await Asyncs.addAsync(3, 4).Ignore().AsTask()
+    failures = failures + Check(true, "Ignore returns Async[Unit]")
+
+    let caught = await Asyncs.addAsync(3, 4).Catch().AsTask()
+    failures = failures + Check(caught.Match((v int32) -> v, (ex Exception) -> -1) == 7, "Catch returns Choice with value")
+
+    let contTcs = TaskCompletionSource[int32]()
+    Asyncs.addAsync(3, 4).StartWithContinuations(
+        (v int32) -> contTcs.SetResult(v),
+        (ex Exception) -> contTcs.SetException(ex),
+        (oc OperationCanceledException) -> contTcs.SetException(oc),
+        CancellationToken.None)
+    let contValue = await contTcs.Task
+    failures = failures + Check(contValue == 7, "StartWithContinuations with CancellationToken")
+
+    let startTcs = TaskCompletionSource[int32]()
+    let startWork Func[Task] = () -> {
+        startTcs.SetResult(1)
+        return Task.CompletedTask
+    }
+    startWork.ToAsync().Start(CancellationToken.None)
+    let startedVal = await startTcs.Task
+    failures = failures + Check(startedVal == 1, "Start with CancellationToken")
+
+    var immediateRan = false
+    let immediateWork Func[Task] = () -> {
+        immediateRan = true
+        return Task.CompletedTask
+    }
+    immediateWork.ToAsync().StartImmediate(CancellationToken.None)
+    failures = failures + Check(immediateRan, "StartImmediate with CancellationToken")
     return failures
 }
 

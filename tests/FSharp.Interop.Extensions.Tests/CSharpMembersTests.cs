@@ -9,7 +9,7 @@ namespace FSharp.Interop.Extensions.Tests;
 
 /// <summary>
 /// The members that exist only in the C# 14 form. They need C# 14 at the call site. G# cannot
-/// call them. The other test files use the extension methods, which work for every language.
+/// call them. The other test files use the extension methods, which work for every non-F# language.
 /// </summary>
 public class CSharpMembersTests
 {

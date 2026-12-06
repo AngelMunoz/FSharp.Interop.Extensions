@@ -23,9 +23,9 @@ public class NullabilityAuditTests(ITestOutputHelper output)
             output.WriteLine($"   no null state: {position}");
         }
 
-        Assert.Equal(208, audit.Positions);
-        Assert.Equal(132, audit.NotNull);
-        Assert.Equal(74, audit.Nullable);
+        Assert.Equal(256, audit.Positions);
+        Assert.Equal(176, audit.NotNull);
+        Assert.Equal(78, audit.Nullable);
 
         // A static extension member of C# 14 is compiled to a static method on the container
         // class. For `Ok(T value)` and `Error(TError error)`, that method has no null state for

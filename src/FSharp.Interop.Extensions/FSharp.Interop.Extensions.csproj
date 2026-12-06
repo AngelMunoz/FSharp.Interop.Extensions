@@ -9,25 +9,30 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
 
-    <!-- Packaging. The license is not set on purpose: it has to be chosen before the first publish. -->
+    <!-- Packaging. The version comes from the latest released section of the repository
+         CHANGELOG.md (Ionide.KeepAChangelog.Tasks below); do not set <Version> here. -->
     <IsPackable>true</IsPackable>
     <PackageId>$(MSBuildProjectName)</PackageId>
-    <Version>0.1.0</Version>
-    <Description>Extension methods that make the FSharp.Core types easy to author and consume from C# and other CLR languages: option, voption, Result, Choice, list, Map, Set, Async, events, and function values.</Description>
-    <PackageTags>fsharp interop csharp option result extensions</PackageTags>
-    <PackageProjectUrl>https://github.com/AngelMunoz/InteropLab</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/AngelMunoz/InteropLab.git</RepositoryUrl>
+    <ChangelogFile>$(MSBuildThisFileDirectory)../../CHANGELOG.md</ChangelogFile>
+    <Authors>Angel D. Munoz</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Description>Extension methods for non-F# .NET languages (C#, G#, VB) that consume an F# package: option, voption, Result, Choice, list, Map, Set, Async, events, and function values from FSharp.Core.</Description>
+    <PackageTags>fsharp interop csharp gsharp option result async extensions</PackageTags>
+    <PackageProjectUrl>https://github.com/AngelMunoz/FSharp.Interop.Extensions</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/AngelMunoz/FSharp.Interop.Extensions.git</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
   </PropertyGroup>
 
   <ItemGroup>
     <!-- Pin the minimum F# 10 / .NET 10 FSharp.Core version so net10.0 consumers are not forced onto FSharp.Core 11. -->
     <PackageReference Include="FSharp.Core" Version="10.0.100" />
+    <PackageReference Include="Ionide.KeepAChangelog.Tasks" Version="0.3.3" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>

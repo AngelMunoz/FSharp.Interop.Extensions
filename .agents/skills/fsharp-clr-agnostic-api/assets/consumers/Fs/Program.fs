@@ -1,10 +1,10 @@
-// An F# consumer. F# code does not need the helpers of C#: it has pattern matching. The project
-// is here to prove that normal F# code still builds with the namespace of the package open, and
-// that a call of a member with an out parameter keeps the null state.
+// An F# probe — not a consumer, and not a user of the FSharp.Interop.Extensions package.
+// F# calls an F# library directly, with pattern matching; it never needs the package. Copy this
+// project only to prove that a change made for C#/G# (such as a delegate twin) has not broken
+// your own F# callers, and that F# nullability checking still builds clean.
 // 3. Change the namespace in the open statements.
 module Consumer.Fs
 
-open FSharp.Interop.Extensions
 open YourLibrary
 
 let mutable failures = 0

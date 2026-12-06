@@ -1,39 +1,97 @@
 ---
 name: fsharp-clr-agnostic-api
-description: How to author F# public APIs that C# and G# call without friction, and how to prove it with consumer projects. Use whenever the user writes, reviews, or refactors an F# library, module, record, union, class, or any public F# surface meant for other .NET languages (tupled versus curried arguments, delegate twins for function-typed parameters, CompiledName, optional arguments (?x with the Optional attribute, which C# and G# can leave out), Match or copy helpers, CLI events, Task returns, collection builders, explicit interface forwarding, nullability with Nullable enable and T | null). Also use it when a C# or G# caller gets CS1660, CS1546, CS1061, CS7036, GS0005, GS0133, GS0159, or GS0577 on an F# API, when the user asks how to expose option, Result, list, Map, Set, or a union from F#, or whether the FSharp.Interop.Extensions package already has a helper — even if the user only says "make this F# API nicer from C#".
+description: How to add a CLR interop edge layer on top of idiomatic F# so C# and G# call it without friction, and how to prove it with consumer projects. Use whenever the user writes, reviews, or refactors any F# code that the wider .NET ecosystem will touch — a library, an app, a plugin, a framework integration, not only a published package — including any F# module, record, union, class, or public surface meant for other .NET languages (an edge module or namespace with tupled arguments, delegate parameters instead of F# function types, CompiledName, optional arguments (?x with the Optional attribute, which C# and G# can leave out), Match or copy helpers, CLI events, Task returns, collection builders, explicit interface forwarding, nullability with Nullable enable and T | null). Also use it when a C# or G# caller gets CS1660, CS1546, CS1061, CS7036, GS0005, GS0133, GS0159, or GS0577 on an F# API, when the user asks how to expose option, Result, list, Map, Set, or a union from F#, or whether the FSharp.Interop.Extensions package already has a helper — even if the user only says "make this F# API nicer from C#".
 ---
 
 # Author F# APIs that C# and G# can call
 
-Three ideas carry this skill.
+This skill has exactly one audience: **you write F#** that the wider .NET ecosystem will
+touch — a published library, an app, a plugin, a framework integration, any F# code with
+callers outside F# — and you want that code to be comfortable to call from the rest of the
+CLR. If instead you are *consuming* an F# package from outside F# (from C#, G#, VB, or
+another language), you do not need this skill — install the package
+`FSharp.Interop.Extensions` (`dotnet add package FSharp.Interop.Extensions`) and read its
+README. And F# calling F# needs neither: keep your F#-idiomatic API for F# callers and do
+not route them through the package or through the interop layer below.
 
-1. **The F# source decides what C# and G# see.** A package of extension methods, such as
+Install this skill with:
+
+```text
+npx skills add AngelMunoz/FSharp.Interop.Extensions
+```
+
+Four ideas carry this skill.
+
+1. **Write F# as you normally do. Interop is an extra edge layer on top.** Keep the core
+   idiomatic. Add a thin layer beside it (for example `MyApp.Interop`) that translates for
+   non-F# callers: tupled PascalCase members, delegates, `Task`, `Nullable`/`T | null`,
+   `Match`/copy helpers. Do not reshape the core. The few exceptions are definition-site
+   annotations the core type must carry itself (field casing, `[<CLIEvent>]`, builders,
+   interface forwarding, `<Nullable>enable</Nullable>`).
+2. **The F# source decides what non-F# callers see.** A package of extension methods, such as
    `FSharp.Interop.Extensions`, adds methods around a type. It cannot change a parameter, add an
-   overload, or rename a member. Do that in F#. C# and G# are the primary consumers of this CLR
-   surface; F# libraries usually keep an F#-idiomatic API for F# callers, so an F# consumer of the
-   CLR surface is optional.
-2. **A rule without a build is a guess.** Each rule here was compiled, in InteropLab or in a
+   overload, or rename a member. Do that in the interop layer. C#, G#, and other non-F# languages
+   are the consumers of this CLR surface; F# callers keep using your F#-idiomatic API directly,
+   never the package and never the layer.
+3. **A rule without a build is a guess.** Each rule here was compiled, in InteropLab or in a
    probe for this skill: `net10.0` with `FSharp.Core` 10.0.100 minimum, tested on .NET 11 SDK
-   (F# 11.0, C# 14), .NET 10 SDK (F# 10.0), and G# `Gsharp.NET.Sdk` 0.6.46. The report is
-   `README.md` in the root of the repository. When the compilers of the user differ, check again
+   (F# 11.0, C# 14), .NET 10 SDK (F# 10.0), and G# `Gsharp.NET.Sdk` 0.6.46. The evidence is
+   `docs/lab-findings.md` in the repository. When the compilers of the user differ, check again
    with the consumers in the last section.
-3. **Warnings are the test.** A consumer with `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`
+4. **Warnings are the test.** A consumer with `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`
    that builds clean proves that a correct use of the API never forces a null warning on a caller.
 
 ## Workflow
 
-1. List the public surface that other languages call: modules with `let` functions, records,
-   unions, classes, members, interfaces, events, and return types.
-2. Find each item in the sections below. Change the F# source where a section says so.
-3. For the types of FSharp.Core (`option`, `voption`, `Result`, `Choice`, `list`, `Map`, `Set`,
-   `Async`, function values), do not write helpers again. Point the callers at the package
-   `FSharp.Interop.Extensions`. Its folder in this repository has a README with each member.
-4. Verify with consumers. The templates are in `assets/consumers/`, next to this file. Call each
-   public member that you changed. The number of consumers follows the question: one diagnostic
-   needs the language that reported it. A new API, or a review, needs C# and G#; add F# when you
-   also want to verify F# calls to the CLR surface.
-5. Read `references/gsharp.md` before you choose a name, when G# matters. Start from
+1. Keep the core idiomatic. Do not tupled-ify, rename, or de-curry it for other languages.
+2. List what callers outside F# need to reach. That list, nothing more, is the layer's scope.
+3. Add the layer in its own namespace (`MyApp.Interop`): one static type per core module or
+   type, tupled PascalCase members delegating to the core. Each section below either builds a
+   layer member or marks a definition-site annotation for the core.
+4. For FSharp.Core types (`option`, `Result`, `list`, `Map`, `Set`, `Async`, function values),
+   write no helpers, not even in the layer. Point non-F# callers at `FSharp.Interop.Extensions`.
+5. Verify with the consumers in `assets/consumers/`: C# and G# call the layer; the F# template
+   is a probe that the untouched core still works for F# callers. It is not a package consumer.
+6. Read `references/gsharp.md` before choosing a name when G# matters; start from
    `references/diagnostics.md` when a caller reports a diagnostic.
+
+## The interop edge layer
+
+The layer is deliberately boring: a separate namespace, static types only, every member a
+one-line delegation to the core. The core does not know the layer exists.
+
+```fsharp
+// Pricing.fs — the core. Idiomatic F#, written exactly as you normally would.
+module MyApp.Pricing
+
+let mapPrice (f: int -> int) (price: int) = f price
+let total (prices: int list) : Async<int> = async { return List.sum prices }
+```
+
+```fsharp
+// Interop/Pricing.fs — the edge. The only surface non-F# callers use.
+namespace MyApp.Interop
+
+open System
+open System.Runtime.InteropServices
+open System.Threading
+open System.Threading.Tasks
+
+type Pricing =
+    static member MapPrice(f: Func<int, int>, price: int) : int =
+        MyApp.Pricing.mapPrice f.Invoke price
+
+    static member Total(prices: seq<int>,
+                        [<Optional; DefaultParameterValue(new CancellationToken())>] cancellationToken: CancellationToken) : Task<int> =
+        Async.StartImmediateAsTask(
+            MyApp.Pricing.total (List.ofSeq prices),
+            cancellationToken = cancellationToken)
+```
+
+- Mirror core names in PascalCase. Convert at the boundary only; logic stays in the core.
+- F# callers never use the layer.
+- A separate layer also avoids same-name overload pairs in F# (FS0041, FS0037). The in-place
+  twin forms below remain only for members that must live on the core type itself.
 
 ## Project settings
 
@@ -95,13 +153,13 @@ prices`, the field `amount`, and the member `changed` of `[<CLIEvent>]` keep tho
 
 ## Functions
 
-**Write each public function with tupled arguments.** All the arguments go in one pair of
-parentheses, in a module function and in a member in the same way. C# and G# give every argument
-in one call. They cannot apply a function to some of its arguments, so curried arguments give them
-nothing. Partial application stays in the F# code that is not public.
-
-To convert a curried function that exists is a breaking change for F# callers: `add 1 2` becomes
-`add (1, 2)`. Do it in a major version. Else leave the function, and add only the delegate twin.
+**Keep core functions idiomatic; give the edge layer tupled arguments.** In the core, write
+functions exactly as F# wants them, curried included. In the edge layer, every member takes all
+its arguments in one pair of parentheses, because C# and G# give every argument in one call and
+cannot partially apply anything. Never convert a core curried function to please other
+languages: `add 1 2` stays `add 1 2` for F# callers, and the edge member
+`Add(a: int, b: int)` calls it. (A member on a core type that exists only for non-F# callers is
+part of the layer even when it physically sits on the type; write it tupled from the start.)
 
 ```fsharp
 module Calculator =
@@ -453,10 +511,59 @@ package.
 
 ## Async
 
-Return `Task<'T>` from a public API. `task { ... }` is good, and `await` works in C# and in G#.
-`Task<'T>` needs `open System.Threading.Tasks`.
-`Async<'T>` is `FSharpAsync<T>`: `await` is CS1061 in C# and GS0133 in G#. The package has
-`GetAwaiter`, which fixes C# only. G# needs `AsTask()` first.
+Return `Task<'T>` (or `Task` for `unit`) from a public API. `await` then works in C# and in G#.
+`Task<'T>` needs `open System.Threading.Tasks`, and `CancellationToken` needs `open System.Threading`.
+
+- **Never drop `CancellationToken` when bridging `Async<'T>` to `Task<'T>`.** An F# `Async<'T>`
+  threads a `CancellationToken` implicitly through every `let!`, `do!`, `Async.Sleep`, and
+  `Async.CancellationToken`. Piping `comp |> Async.StartAsTask` with no token silently discards
+  cancellation for non-F# callers. Always accept a `CancellationToken` in the interop edge layer
+  and forward it:
+
+  ```fsharp
+  open System.Runtime.InteropServices
+  open System.Threading
+  open System.Threading.Tasks
+
+  type Pricing =
+      static member Total(prices: seq<int>,
+                          [<Optional; DefaultParameterValue(new CancellationToken())>] cancellationToken: CancellationToken) : Task<int> =
+          Async.StartImmediateAsTask(
+              MyApp.Pricing.total (List.ofSeq prices),
+              cancellationToken = cancellationToken)
+
+      // For Async<unit>, upcast to Task so callers do not see Task<Unit>.
+      static member Notify(id: int,
+                           [<Optional; DefaultParameterValue(new CancellationToken())>] cancellationToken: CancellationToken) : Task =
+          Async.StartImmediateAsTask(
+              MyApp.Pricing.notify id,
+              cancellationToken = cancellationToken) :> Task
+  ```
+
+  - `[<Optional; DefaultParameterValue(new CancellationToken())>]` compiles to a plain optional
+    `CancellationToken` parameter with no `FSharpOption` wrapper in metadata. Both C# and G# can
+    omit it (`Pricing.Total(prices)`) or pass a token (`Pricing.Total(prices, ct)`). Do not omit
+    `DefaultParameterValue`: without it, G# throws `InvalidProgramException` at run time for an
+    omitted value type.
+  - When a method already has other optional parameters, expose an explicit overload pair
+    (`Total(prices)` and `Total(prices, cancellationToken)`) instead, because G# rejects calls
+    that omit only trailing optional parameters (GS0159).
+- **Prefer `Async.StartImmediateAsTask` over `Async.StartAsTask` by default.**
+  - `Async.StartImmediateAsTask(comp, cancellationToken = ct)` runs synchronously on the calling
+    thread up to the first async suspension, preserving the current `SynchronizationContext` and
+    matching C# `async` / F# `task { ... }` behavior without an extra thread-pool hop.
+  - `Async.StartAsTask(comp, taskCreationOptions = ..., cancellationToken = ct)` always schedules
+    onto the thread pool. Use it when you intentionally want thread-pool offloading or
+    `TaskCreationOptions`.
+- **When authoring `task { ... }` directly, take `CancellationToken` explicitly.** Unlike
+  `async { ... }`, `task { ... }` does not flow a cancellation token implicitly — accept
+  `cancellationToken` as a parameter and pass it to every inner async call.
+- **When an API returns `Async<'T>` directly:** `Async<'T>` is `FSharpAsync<T>`, so `await` is
+  CS1061 in C# and GS0133 in G#. Point non-F# callers at `FSharp.Interop.Extensions`
+  (`StartImmediateAsTask`, `AsTask` with `TaskCreationOptions` / `CancellationToken`,
+  `RunSynchronously` with `TimeSpan` / `CancellationToken`, `Start`, `StartImmediate`,
+  `StartWithContinuations`, `Ignore`, `Catch`, `GetAwaiter` for C#, and cold
+  cancellation-preserving `FromTask` / `ToAsync`).
 
 ## Nullability
 
@@ -478,28 +585,27 @@ Return `Task<'T>` from a public API. `task { ... }` is good, and `await` works i
   is FS3265 at a call with a value-type argument; `[MaybeNullWhen(false)] out T` avoids FS3265 and
   matches BCL `Dictionary<TKey, TValue>.TryGetValue`. `references/diagnostics.md` has the list.
 
-## Point the callers at the package
+## Point your non-F# callers at the package
 
-`FSharp.Interop.Extensions` is in `src/FSharp.Interop.Extensions`. It is for `net10.0`, depends on
-`FSharp.Core` 10.0.100, and has 104 members (plus `ActionObserver<T>`):
+`FSharp.Interop.Extensions` is for callers in C#, G#, VB, and other non-F# languages only.
+F# callers never add it: they use your F# API directly. The package is in
+`src/FSharp.Interop.Extensions`, targets `net10.0`, depends on `FSharp.Core` 10.0.100, and has
+128 members (plus `ActionObserver<T>`). Non-F# callers install it with
+`dotnet add package FSharp.Interop.Extensions`.
 
-| For                  | The callers get                                                                                                                                            |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `option`, `voption`  | `IsSome`, `IsNone`, `TryGetValue`, `GetValueOrDefault`, `Where`, `Map`, `Bind`, `Match`, `Iterate`, `ToEnumerable`, `ToNullable`, `ToObj`, and conversions |
-| `Result`             | `Map`, `MapError`, `Bind`, `Match`, `TryGetOk`, `TryGetError`, `GetOkOrDefault`, `Unwrap`, `Iterate`, `ToEnumerable`, `ToOption`, `Deconstruct`            |
-| `Choice`             | `Match` for 2 to 7 cases                                                                                                                                   |
-| function values      | `ToFSharpFunc` for each delegate shape (`Func` 0–3, `Action` 0–3), `ToFunc`, `ToFunc2`, `ToFunc3`, `ToAction`, `Invoke`, `Run`, `Apply`                    |
-| `list`, `Map`, `Set` | `ToFSharpList`, `ToFSharpMap`, `ToFSharpSet`, `Cons`, `AsReadOnlyCollection`                                                                               |
-| `Async`              | `AsTask`, `GetAwaiter`, `ToAsync` (`Task` and `Task<T>`)                                                                                                   |
-| events               | `Subscribe`, and `ActionObserver<T>`                                                                                                                       |
-| authoring            | `Some`, `None`, `OfNullable`, `OfObj`, plus C# 14 `From` / `Ok` / `Error` static factories                                                                 |
+| For                  | Non-F# callers get                                                                                                                                                                     |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `option`, `voption`  | `IsSome`, `IsNone`, `TryGetValue`, `GetValueOrDefault`, `Where`, `Map`, `Bind`, `Match`, `Iterate`, `ToEnumerable`, `ToNullable`, `ToObj`, and conversions                             |
+| `Result`             | `Map`, `MapError`, `Bind`, `Match`, `TryGetOk`, `TryGetError`, `GetOkOrDefault`, `Unwrap`, `Iterate`, `ToEnumerable`, `ToOption`, `Deconstruct`                                        |
+| `Choice`             | `Match` for 2 to 7 cases                                                                                                                                                               |
+| function values      | `ToFSharpFunc` for each delegate shape (`Func` 0–3, `Action` 0–3), `ToFunc`, `ToFunc2`, `ToFunc3`, `ToAction`, `Invoke`, `Run`, `Apply`                                                |
+| `list`, `Map`, `Set` | `ToFSharpList`, `ToFSharpMap`, `ToFSharpSet`, `Cons`, `AsReadOnlyCollection`                                                                                                           |
+| `Async`              | `AsTask` (+ `TaskCreationOptions`, `CancellationToken`), `StartImmediateAsTask`, `GetAwaiter`, `RunSynchronously` (+ `TimeSpan`, `CancellationToken`), `Start`, `StartImmediate`, `StartWithContinuations`, `Ignore`, `Catch`, `ToAsync`, `FromTask` (cold & cancellation-aware) |
+| events               | `Subscribe`, and `ActionObserver<T>`                                                                                                                                                   |
+| creating values      | `Some`, `None`, `OfNullable`, `OfObj`, plus C# 14 `From` / `Ok` / `Error` static factories                                                                                             |
 
 - Members in the namespace `FSharp.Interop.Extensions.CSharp` need C# 14 at the caller. G# cannot
-  call them. Keep the other namespace for every language.
-- **The package is not on nuget.org** (2026-12-05). In another repository, reference the project
-  by its path, or pack it to a folder and add that folder as a NuGet source. A `PackageReference`
-  with only the id works on a machine that has the package in its NuGet cache, and fails on the
-  next machine.
+  call them. Keep the other namespace for every non-F# language.
 - **Do not put two sets of extension methods with the same signatures in scope.** Each call is
   then ambiguous: GS0160 in G# and CS0121 in C#. A project that has the package must not also open
   a private copy of the same members.
@@ -508,12 +614,13 @@ Return `Task<'T>` from a public API. `task { ... }` is good, and `await` works i
 
 ## Verify with consumers
 
-1. Copy `assets/consumers/Cs` and `Gs` (and optionally `Fs` if verifying F# calls to the CLR
-   surface) into a folder next to the folder of the F# library. The project files expect the
+1. Copy `assets/consumers/Cs` and `Gs` into a folder next to the folder of the F# library. Add
+   `assets/consumers/Fs` only as a probe that your own F# callers still work (for example after
+   adding a delegate twin); it does not consume the package. The project files expect the
    library at `..\..\YourLibrary\YourLibrary.fsproj`. Change that path, and the namespace in each
    program file.
 2. Keep `<Nullable>enable</Nullable>` and `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`
-   in the C# (and optional F#) consumer. G# needs the SDK `Gsharp.NET.Sdk` from NuGet.
+   in the C# consumer and in the F# probe. G# needs the SDK `Gsharp.NET.Sdk` from NuGet.
 3. Call each public member once. Print `ok` or `FAIL` for each call. The exit code is the number
    of failed checks, so a script can use the result.
 4. Build the consumers. A warning in a consumer is a defect in the F# source, or in the call. Fix

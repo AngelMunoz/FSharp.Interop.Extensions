@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - release/*
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    name: Build ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - name: Build Release
+        run: dotnet build InteropLab.slnx -c Release
+      - name: Test Release
+        run: dotnet test tests/FSharp.Interop.Extensions.Tests -c Release --no-build
+      - name: Run G# Checks
+        run: dotnet run --project tests/FSharp.Interop.Extensions.Tests.Gs -c Release --no-build
+      - name: Run F# Nullability Probe
+        run: dotnet run --project tests/FSharp.Interop.Extensions.Tests.Fs -c Release --no-build

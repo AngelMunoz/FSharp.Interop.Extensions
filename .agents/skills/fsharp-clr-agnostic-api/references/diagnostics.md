@@ -54,7 +54,7 @@ noted explicitly).
 `references/csharp-15.md` has the two features of C# 15 that matter here, with the limits.
 `references/gsharp.md` has what G# passes for an omitted optional argument, form by form.
 
-## In an F# consumer of the F# library
+## In F# code calling the F# library (native F# — no package involved)
 
 | Diagnostic | Cause                                                                                                                                      | Fix in the F# source                                                                                                          |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -67,10 +67,10 @@ noted explicitly).
 | FS3261     | `null` goes into a `?name: string` argument: `ada.With(null, 37)`, with `<Nullable>enable</Nullable>` in the caller.                       | Nothing to fix. The caller leaves the argument out. Without `<Nullable>enable</Nullable>`, the method receives `Some null`.   |
 | FS3174     | Named construction of a union case with the old field name, after a rename: `Box(width = 2.0)`.                                            | Update the call, or keep the old field name.                                                                                  |
 
-## In an F# consumer of a C# library
+## In F# code calling a C# library (probing C# nullability from F#)
 
 Set `<Nullable>enable</Nullable>` and `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>` in the
-F# consumer first.
+F# project first.
 
 | Diagnostic | Cause                                                                                                                                                                             | Fix in the F# caller                                                                                                                        |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |

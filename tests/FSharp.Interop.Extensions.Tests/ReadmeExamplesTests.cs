@@ -70,10 +70,25 @@ public class ReadmeExamplesTests
     [Fact]
     public async Task Consume_Async()
     {
+        using var cts = new CancellationTokenSource();
+
         int sum = await Asyncs.addAsync(3, 4);
-        int viaTask = await Asyncs.addAsync(3, 4).AsTask();
+        int viaTask = await Asyncs.addAsync(3, 4).AsTask(cts.Token);
+        int immediate = await Asyncs.addAsync(3, 4).StartImmediateAsTask(cts.Token);
+        int sync = Asyncs.addAsync(3, 4).RunSynchronously(TimeSpan.FromSeconds(5), cts.Token);
+
+        var cancellable = AsyncExtensions.FromTask(async ct =>
+        {
+            await Task.Delay(1, ct);
+            return 42;
+        });
+        int fromFactory = await cancellable.StartImmediateAsTask(cts.Token);
+
         Assert.Equal(7, sum);
         Assert.Equal(7, viaTask);
+        Assert.Equal(7, immediate);
+        Assert.Equal(7, sync);
+        Assert.Equal(42, fromFactory);
     }
 
     [Fact]

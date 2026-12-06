@@ -11,10 +11,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- 1. Change the path to the F# library. The path of the package is for the InteropLab
-         repository. F# code needs the package only to check that its members keep the null state. -->
+    <!-- 1. Change the path to the F# library. This probe intentionally does not reference
+         FSharp.Interop.Extensions: F# is not a consumer of that package. -->
     <ProjectReference Include="..\..\YourLibrary\YourLibrary.fsproj" />
-    <ProjectReference Include="..\..\FSharp.Interop.Extensions\FSharp.Interop.Extensions.csproj" />
   </ItemGroup>
 
   <ItemGroup>

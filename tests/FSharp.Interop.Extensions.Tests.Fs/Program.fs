@@ -1,9 +1,10 @@
 /// <summary>
-/// F# smoke checks of the library FSharp.Interop.Extensions against the F# API of the lab
-/// (InteropLab.Fs). F# consumers are not the primary target of the package (F# libraries expose
-/// F#-idiomatic APIs and F# has pattern matching), so this program verifies that opening the
-/// namespace does not interfere with normal F# code and that common interop calls compile cleanly
-/// with warnings as errors.
+/// F# nullability probe of the package metadata — not an F# consumer, and not a supported way
+/// to use the library. F# calls F# (InteropLab.Fs) directly and never needs
+/// FSharp.Interop.Extensions. This program exists only to probe that the package's nullable
+/// annotations (for example [MaybeNullWhen(false)] out parameters) compile cleanly under the
+/// F# compiler with warnings as errors, and that opening the namespace does not interfere
+/// with normal F# code.
 /// Each check prints "ok" or "FAIL". The exit code is the number of failed checks.
 /// Run: dotnet run --project tests/FSharp.Interop.Extensions.Tests.Fs
 /// </summary>
@@ -23,7 +24,7 @@ let check (ok: bool) (label: string) =
 
 [<EntryPoint>]
 let main _ =
-    printfn "F# checks of FSharp.Interop.Extensions"
+    printfn "F# nullability probe of FSharp.Interop.Extensions metadata (not a consumer)"
 
     printfn "== option =="
     check (Options.tryParseInt("42").IsSome()) "IsSome on Some"
@@ -68,6 +69,11 @@ let main _ =
     // A value that the library authored in C# is an ordinary F# value.
     let authored = OptionExtensions.Some(5)
     check (authored = Some 5) "a value from the library equals the F# value"
+
+    printfn "== async with the namespace open =="
+    check (Asyncs.addAsync (3, 4) |> Async.RunSynchronously = 7) "Async.RunSynchronously"
+    check ((Asyncs.addAsync (3, 4) |> Async.StartImmediateAsTask).Result = 7) "Async.StartImmediateAsTask"
+    check ((Asyncs.addAsync (3, 4) |> Async.Ignore |> Async.RunSynchronously) = ()) "Async.Ignore"
 
     printfn ""
     printfn "failed checks: %d" failures
