@@ -1,10 +1,10 @@
 #:property IsAotCompatible=false
 #:property NoWarn=IL2026;IL2075;IL2072;IL2067
 #:property nullable=enable
-// The nullability audit of InteropLab (InteropLab.Cs/Audit/Audit.cs), for any assembly.
-// It reads each public parameter, return value, and property of a reference type with
-// NullabilityInfoContext, and counts the positions by their null state. A position with no null
-// state gives no warning in C#.
+// The nullability audit of InteropLab (lab/InteropLab.Cs/Audit/Audit.cs), for any assembly.
+// It reads each public parameter, return value, property, constructor parameter, and field of a
+// reference type with NullabilityInfoContext, and counts the positions by their null state. A
+// position with no null state gives no warning in C#.
 //
 // Run: dotnet run --file nullability-audit.cs -- <path-to-library.dll> [--dir <folder-of-its-dependencies>] [...]
 // The exit code is 0. The --file matters in a folder that has a project file. Without it,
@@ -105,6 +105,14 @@ foreach (var path in paths)
             continue;
         }
 
+        foreach (var ctor in type.GetConstructors(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+        {
+            foreach (var parameter in ctor.GetParameters())
+            {
+                Count($"{type.Name}..ctor parameter '{parameter.Name}'", parameter.ParameterType, () => context.Create(parameter));
+            }
+        }
+
         foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly))
         {
             if (method.IsSpecialName)
@@ -126,6 +134,11 @@ foreach (var path in paths)
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly))
         {
             Count($"{type.Name}.{property.Name} property", property.PropertyType, () => context.Create(property));
+        }
+
+        foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+        {
+            Count($"{type.Name}.{field.Name} field", field.FieldType, () => context.Create(field));
         }
     }
 

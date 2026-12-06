@@ -1,17 +1,20 @@
 ---
 name: fsharp-clr-agnostic-api
-description: How to author F# public APIs that C# and G# call without friction, and how to prove it with consumer projects. Use whenever the user writes, reviews, or refactors an F# library, module, record, union, class, or any public F# surface meant for other .NET languages (tupled versus curried arguments, delegate twins for function-typed parameters, CompiledName, optional arguments (?x with the Optional attribute, which C# and G# can leave out), Match or copy helpers, CLI events, Task returns, collection builders, nullability with Nullable enable and T | null). Also use it when a C# or G# caller gets CS1660, CS1546, CS1061, CS7036, GS0005, GS0133, or GS0159 on an F# API, when the user asks how to expose option, Result, list, Map, Set, or a union from F#, or whether the FSharp.Interop.Extensions package already has a helper — even if the user only says "make this F# API nicer from C#".
+description: How to author F# public APIs that C# and G# call without friction, and how to prove it with consumer projects. Use whenever the user writes, reviews, or refactors an F# library, module, record, union, class, or any public F# surface meant for other .NET languages (tupled versus curried arguments, delegate twins for function-typed parameters, CompiledName, optional arguments (?x with the Optional attribute, which C# and G# can leave out), Match or copy helpers, CLI events, Task returns, collection builders, explicit interface forwarding, nullability with Nullable enable and T | null). Also use it when a C# or G# caller gets CS1660, CS1546, CS1061, CS7036, GS0005, GS0133, GS0159, or GS0577 on an F# API, when the user asks how to expose option, Result, list, Map, Set, or a union from F#, or whether the FSharp.Interop.Extensions package already has a helper — even if the user only says "make this F# API nicer from C#".
 ---
 
-# Author F# APIs that every CLR language can call
+# Author F# APIs that C# and G# can call
 
 Three ideas carry this skill.
 
 1. **The F# source decides what C# and G# see.** A package of extension methods, such as
    `FSharp.Interop.Extensions`, adds methods around a type. It cannot change a parameter, add an
-   overload, or rename a member. Do that in F#.
+   overload, or rename a member. Do that in F#. C# and G# are the primary consumers of this CLR
+   surface; F# libraries usually keep an F#-idiomatic API for F# callers, so an F# consumer of the
+   CLR surface is optional.
 2. **A rule without a build is a guess.** Each rule here was compiled, in InteropLab or in a
-   probe for this skill: F# 11.0, C# 14, G# `Gsharp.NET.Sdk` 0.6.46, `net10.0`. The report is
+   probe for this skill: `net10.0` with `FSharp.Core` 10.0.100 minimum, tested on .NET 11 SDK
+   (F# 11.0, C# 14), .NET 10 SDK (F# 10.0), and G# `Gsharp.NET.Sdk` 0.6.46. The report is
    `README.md` in the root of the repository. When the compilers of the user differ, check again
    with the consumers in the last section.
 3. **Warnings are the test.** A consumer with `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`
@@ -20,14 +23,15 @@ Three ideas carry this skill.
 ## Workflow
 
 1. List the public surface that other languages call: modules with `let` functions, records,
-   unions, classes, members, events, and return types.
+   unions, classes, members, interfaces, events, and return types.
 2. Find each item in the sections below. Change the F# source where a section says so.
 3. For the types of FSharp.Core (`option`, `voption`, `Result`, `Choice`, `list`, `Map`, `Set`,
    `Async`, function values), do not write helpers again. Point the callers at the package
    `FSharp.Interop.Extensions`. Its folder in this repository has a README with each member.
 4. Verify with consumers. The templates are in `assets/consumers/`, next to this file. Call each
    public member that you changed. The number of consumers follows the question: one diagnostic
-   needs the language that reported it. A new API, or a review, needs all three.
+   needs the language that reported it. A new API, or a review, needs C# and G#; add F# when you
+   also want to verify F# calls to the CLR surface.
 5. Read `references/gsharp.md` before you choose a name, when G# matters. Start from
    `references/diagnostics.md` when a caller reports a diagnostic.
 
@@ -39,11 +43,18 @@ Three ideas carry this skill.
   <!-- Without it, the F# compiler writes no null state at all, 'T | null' included. C# then
        gives no warning for a null, and G# sees platform types (T!) with no nil check. -->
   <Nullable>enable</Nullable>
+  <!-- Pin the minimum FSharp.Core so building on a newer SDK (such as .NET 11) does not force
+       consumers onto a newer FSharp.Core package than the target framework requires. -->
+  <DisableImplicitFSharpCoreReference>true</DisableImplicitFSharpCoreReference>
 </PropertyGroup>
+
+<ItemGroup>
+  <PackageReference Include="FSharp.Core" Version="10.0.100" />
+</ItemGroup>
 ```
 
 Set `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>` in the F# project too when the code
-is new. F# 11 then reports each place where a null is possible.
+is new. F# 10 and F# 11 then report each place where a null is possible.
 
 ## Names
 
@@ -54,7 +65,7 @@ is new. F# 11 then reports each place where a null is possible.
   `member _.add`, put `[<CompiledName("Cart")>]` on the type and `[<CompiledName("Add")>]` on the
   member. F# callers keep `cart` and `add`.
 - **`[<CompiledName>]` has no effect on a module, on a record field, and on an event.** `module
-  prices`, the field `amount`, and the member `changed` of `[<CLIEvent>]` keep those names. Write
+prices`, the field `amount`, and the member `changed` of `[<CLIEvent>]` keep those names. Write
   them in PascalCase while the API is new. Else add a second member with the readable name, such
   as `member this.Amount = this.amount`.
 - **A name that is a reserved word of G# makes each call fail.** The diagnostic is GS0005, and it
@@ -72,9 +83,11 @@ is new. F# 11 then reports each place where a null is possible.
   The other ways are a new name for the member, or a second member with a readable name such as
   `GetMap`. The contextual words of G# are safe: a probe called `add`, `remove`, `with`, and
   `base` with no diagnostic.
+
 - **A module that has the name of a type is compiled as `<Name>Module`.** `module Shape` next to
-  `type Shape` is `ShapeModule.area` in C#. That is fine. Know it when a caller cannot find the
-  module.
+  `type Shape` is `ShapeModule.area` in C#. `[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]`
+  forces the `Module` suffix explicitly. `[<AutoOpen>]` is F#-only: C# and G# callers still
+  qualify members with the module name (`Helpers.ping()`).
 - **Do not give a public type the name of a type that the caller already has.** For `Math` and
   `Action`, C# reports CS0104 and G# reports GS0547 at each use of the name.
 - **Write union case fields and record fields in PascalCase.** `Circle of Radius: float` gives the
@@ -103,14 +116,14 @@ Calculator.add (1, 2)     // F#. One tuple. `Calculator.add 1` is FS0001.
 Numbers.Add(1, 2)
 ```
 
-| In F# | In C# and in G# |
-|---|---|
-| `let add (a: int, b: int)` | `add(int a, int b)`. Good. |
-| `let addCurried (a: int) (b: int)` | `addCurried(int a, int b)`. The same shape in metadata. The difference is for F#: this one can be applied to one argument. |
-| `let apply (f: int -> int, x: int)` | `apply(FSharpFunc<int, int> f, int x)`. A lambda is CS1660 in C#, and GS0159 with GS0304 in G#. Give it the delegate twin below. |
-| `let apply2 (f: int -> int -> int, x: int, y: int)` | A nested `FSharpFunc`. `FuncConvert.FromFunc` works in C#, and is GS0154 in G#. |
-| `let force (thunk: unit -> int)` | `force(FSharpFunc<Unit, int> thunk)`. The caller needs the type `Unit`. |
-| `let multiplyBy (factor: int) : int -> int = fun x -> x * factor` | `multiplyBy(int factor, int x)`. The compiler makes one method from a function that returns a lambda. |
+| In F#                                                                             | In C# and in G#                                                                                                                       |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `let add (a: int, b: int)`                                                        | `add(int a, int b)`. Good.                                                                                                            |
+| `let addCurried (a: int) (b: int)`                                                | `addCurried(int a, int b)`. The same shape in metadata. The difference is for F#: this one can be applied to one argument.            |
+| `let apply (f: int -> int, x: int)`                                               | `apply(FSharpFunc<int, int> f, int x)`. A lambda is CS1660 in C#, and GS0159 with GS0304 in G#. Give it the delegate twin below.      |
+| `let apply2 (f: int -> int -> int, x: int, y: int)`                               | A nested `FSharpFunc`. `FuncConvert.FromFunc` works in C#, and is GS0154 in G#.                                                       |
+| `let force (thunk: unit -> int)`                                                  | `force(FSharpFunc<Unit, int> thunk)`. The caller needs the type `Unit`.                                                               |
+| `let multiplyBy (factor: int) : int -> int = fun x -> x * factor`                 | `multiplyBy(int factor, int x)`. The compiler makes one method from a function that returns a lambda.                                 |
 | `let mapOptionValue: (int -> string) -> int option -> string option = Option.map` | A property of a `FSharpFunc` type. The caller calls `Invoke` for each argument. With type parameters, it is a generic method instead. |
 
 **Give a function-typed parameter a delegate twin.** A lambda in C# and in G# is a delegate.
@@ -173,6 +186,10 @@ Numbers.Validate(x => FSharpResult<int, string>.NewOk(x), 36);
   is a `FSharpFunc` for the caller. Keep such values out of the public API, or wrap them.
 - Nobody can apply a method to some of its arguments. `add(1)` is CS7036 in C# and GS0159 in G#.
   Give each partial application a name, such as `let addOne (a: int) = Calculator.add (a, 1)`.
+- **Keep F#-only constructs off the CLR surface.** `inline` functions with statically resolved type
+  parameters (SRTP), active patterns (`|Even|Odd|`), computation expression builders, and custom
+  symbolic operators (compiled as `op_...`) cannot be used naturally from C# or G#. Expose plain
+  named methods or wrap them for non-F# callers.
 
 ## Optional arguments
 
@@ -190,16 +207,17 @@ type Person = { Name: string; Age: int } with
             Age = age |> Option.defaultValue this.Age }
 ```
 
-| Caller | Leaves the argument out | Passes a value | Passes no value |
-|---|---|---|---|
-| F# | `ada.With()` | `ada.With("Alan", 37)`, `ada.With(age = 37)`, `ada.With(?age = Some 37)` | Leaves it out, or `?age = None` |
-| C# | `ada.With()` | `ada.With("Alan", 37)`, `ada.With(age: 37)`, or `ada.With(age: FSharpOption<int>.Some(37))` | `ada.With(age: null)` |
-| G# | `ada.With()` | `ada.With("Alan", 37)`, `ada.With(age: 37)`, or `ada.With(age: FSharpOption[int32].Some(37))` | `ada.With(age: nil)` |
+| Caller | Leaves the argument out | Passes a value                                                                                | Passes no value                 |
+| ------ | ----------------------- | --------------------------------------------------------------------------------------------- | ------------------------------- |
+| F#     | `ada.With()`            | `ada.With("Alan", 37)`, `ada.With(age = 37)`, `ada.With(?age = Some 37)`                      | Leaves it out, or `?age = None` |
+| C#     | `ada.With()`            | `ada.With("Alan", 37)`, `ada.With(age: 37)`, or `ada.With(age: FSharpOption<int>.Some(37))`   | `ada.With(age: null)`           |
+| G#     | `ada.With()`            | `ada.With("Alan", 37)`, `ada.With(age: 37)`, or `ada.With(age: FSharpOption[int32].Some(37))` | `ada.With(age: nil)`            |
 
 - **The method receives `None` when the argument is left out, and when `null` or `nil` goes in,
   from every language.** It receives `Some value` for a value.
-- **A plain value goes in through an implicit conversion of FSharp.Core 11.** `FSharpOption<T>` and
-  `FSharpValueOption<T>` have `op_Implicit` from `T`. C# can also write `FSharpOption<int> some = 42;`.
+- **A plain value goes in through an implicit conversion of FSharp.Core 10 (available since
+  FSharp.Core 9).** `FSharpOption<T>` and `FSharpValueOption<T>` have `op_Implicit` from `T`. C#
+  can also write `FSharpOption<int> some = 42;`.
 - **`Some null` has one way in: an F# caller that passes `null` with `<Nullable>enable</Nullable>`
   off.** With it on, F# reports FS3261. C# reports CS8625 and CS8604, and G# reports GS0155. To
   make `Some null` into `None`: `name |> Option.filter (fun v -> not (isNull (v: string | null)))`.
@@ -208,7 +226,7 @@ type Person = { Name: string; Age: int } with
 - **The compiled parameter stays `FSharpOption<T>`, or `FSharpValueOption<T>` with `[<Struct>]`.**
   It is optional in metadata, with no default value. A tool that shows signatures shows that type.
 - **`DefaultParameterValue` is not needed, and can mislead.** With `[<Optional; DefaultParameterValue(37)>]
-  ?age: int`, no compiler reports a diagnostic. C# and G# then pass `37` where the method expects an
+?age: int`, no compiler reports a diagnostic. C# and G# then pass `37` where the method expects an
   option, and F# reads it as `Some 37`, by an accident of the object layout. F# passes `None` for
   the same call.
 - **For `T?` in the signature, take `'T | null` and `Nullable<'T>` instead, and keep the defaults.**
@@ -232,15 +250,15 @@ type Person = { Name: string; Age: int } with
 Expose these types. Read the compiled form to know what a caller sees, then point the caller at
 the package for the calls that are awkward.
 
-| In F# | In C# and in G# |
-|---|---|
-| `'T option` | `FSharpOption<T>?`. `None` is `null`. `some.IsSome` is CS1546 in C#. `none.Value` throws `NullReferenceException`. In G#, `FSharpOption[T].None` throws as a receiver. |
-| `'T voption` | `FSharpValueOption<T>`, a struct. `IsValueSome` and `Value`. Good in both. |
-| `Result<'T, 'TError>` | A struct. `IsOk`, `IsError`, `ResultValue`, `ErrorValue`. A read of the field of the other case gives `null` or the default value, and no exception. |
-| `Choice<...>` | A reference union with a nested type for each case. A type pattern works in C#. `is` with a smart cast works in G#. |
+| In F#                 | In C# and in G#                                                                                                                                                        |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `'T option`           | `FSharpOption<T>?`. `None` is `null`. `some.IsSome` is CS1546 in C#. `none.Value` throws `NullReferenceException`. In G#, `FSharpOption[T].None` throws as a receiver. |
+| `'T voption`          | `FSharpValueOption<T>`, a struct. `IsValueSome` and `Value`. Good in both.                                                                                             |
+| `Result<'T, 'TError>` | A struct. `IsOk`, `IsError`, `ResultValue`, `ErrorValue`. A read of the field of the other case gives `null` or the default value, and no exception.                   |
+| `Choice<...>`         | A reference union with a nested type for each case. A type pattern works in C#. `is` with a smart cast works in G#.                                                    |
 
 - Give the caller the package. `some.IsSome()`, `none.TryGetValue(out var value)`, and
-  `result.TryGetError(out var error)` are one call each, and the value needs no null check.
+  `result.TryGetError(out var error)` are one call each, and the value keeps its nullability.
 - Keep `Choice` to three cases or fewer in a public API. More cases are hard to read without
   pattern matching. The package has `Match` for 2 to 7 cases.
 - Do not put an F# function in a public type. A record field `f: int -> int` is a property of a
@@ -248,14 +266,14 @@ the package for the calls that are awkward.
 
 ## Collections
 
-| In F# | In C# and in G# |
-|---|---|
-| `'T list` | `FSharpList<T>`. `foreach`, the indexer, LINQ, and `Length` are good. There is no `Count` property: `list.Count` binds to the LINQ method, and the lab got CS1503. C# 12 and later: `[1, 2, 3]`. |
-| `Map<'K, 'V>` | `FSharpMap<K, V>`, an `IReadOnlyDictionary<K, V>`. `TryGetValue`, the indexer, and `Count` are good. No collection expression in C#. |
-| `Set<'T>` | `FSharpSet<T>`, an `IReadOnlyCollection<T>`. `Contains` and `Count` are good. C# 12 and later: `[3, 1, 2]`. |
-| `seq<'T>` | `IEnumerable<T>`. |
-| `'T[]` | `T[]`. |
-| `ResizeArray<'T>` | `List<T>`. |
+| In F#             | In C# and in G#                                                                                                                                                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `'T list`         | `FSharpList<T>`. `foreach`, the indexer, LINQ, and `Length` are good. There is no `Count` property: `list.Count` binds to the LINQ method, and the lab got CS1503. C# 12 and later: `[1, 2, 3]` (FSharp.Core 9+). |
+| `Map<'K, 'V>`     | `FSharpMap<K, V>`, an `IReadOnlyDictionary<K, V>`. `TryGetValue`, the indexer, and `Count` are good. No collection expression in C#.                                                                              |
+| `Set<'T>`         | `FSharpSet<T>`, an `IReadOnlyCollection<T>`. `Contains` and `Count` are good. C# 12 and later: `[3, 1, 2]` (FSharp.Core 9+).                                                                                      |
+| `seq<'T>`         | `IEnumerable<T>`.                                                                                                                                                                                                 |
+| `'T[]`            | `T[]`.                                                                                                                                                                                                            |
+| `ResizeArray<'T>` | `List<T>`.                                                                                                                                                                                                        |
 
 - **Take `seq<'T>` in a parameter.** Every collection fits: an array, a `List<T>`, LINQ, an F#
   list. Return `list`, `Map`, or `Set` when the caller only reads. Each is a read-only .NET
@@ -294,14 +312,17 @@ the package for the calls that are awkward.
   The `and` is needed here. The attribute names the builder type, and the builder returns the
   collection type, so each needs the other. This is the one example in this skill that uses `and`.
   Use `and` only when two types need each other in this way.
-- **For C# 15 callers, the builder can take arguments before the elements.** A second `Create`
-  method gets them through `with(...)`, the first element of the collection expression:
+
+- **For C# 15 callers (.NET 11 SDK+ only), the builder can take arguments before the elements.** A
+  second `Create` method gets them through `with(...)`, the first element of the collection
+  expression:
 
   ```csharp
-  Bag<string> bag = [with(StringComparer.OrdinalIgnoreCase), "a", "A"];   // C# 15
+  Bag<string> bag = [with(StringComparer.OrdinalIgnoreCase), "a", "A"];   // C# 15 (.NET 11 SDK+)
   ```
 
   The types of FSharp.Core get nothing from this. `references/csharp-15.md` has the builder.
+
 - **Let C# write `new Collector<int> { 1, 2, 3 }` with a collection initializer.** The type needs a
   constructor with no parameters, `IEnumerable<'T>`, and an `Add` method.
 
@@ -344,6 +365,10 @@ and `Name:` is CS1739. `==` is reference equality. Tell callers to use `Equals`.
   ```
 
   `byref` compiles as `ref`. C# deconstruction rejects a `ref` parameter (CS1620, CS8129).
+
+- **A `[<Struct>]` record allows zero-initialized values from C# and G#.** C# `default` and G#
+  `StructTag()` leave every reference-type field as `null`/`nil` even with `<Nullable>enable</Nullable>`.
+  Use a reference record when non-null invariants must hold, or guard members against `null`.
 - **No anonymous record in a public API.** The compiled name is `<>f__AnonymousType...`. No other
   language can write the type. Use a named record.
 
@@ -358,7 +383,8 @@ and `Name:` is CS1739. `==` is reference equality. Tell callers to use `Equals`.
   ```
 
 - **A struct union has no nested types.** `[<Struct>]` gives `Is*` properties and fields. A read of
-  a field of another case gives the default value, and no exception.
+  a field of another case gives the default value, and no exception. Like a struct record, `default`
+  in C# or G# zero-initializes tag 0 and its fields to `null`/`default`.
 - **A new name for a case field changes the F# calls that name the field.** After `width` became
   `Width`, `Box(width = 2.0)` is FS3174. Positional construction `Box(2.0)` stays the same. Do it
   while the API is new, or keep the old name.
@@ -386,10 +412,10 @@ and `Name:` is CS1739. `==` is reference equality. Tell callers to use `Equals`.
   var text = shape.Match(r => $"circle {r}", (w, h) => $"rectangle {w}x{h}", () => "point");   // C#
   ```
 
-- **For C# 15 callers, mark the union as a closed type.** The C# compiler then checks that a
-  `switch` expression handles every case. A case with no field cannot take part, and callers in
-  C# 14 get no check. `Match` stays for them. The attribute, the example, and the limits are in
-  `references/csharp-15.md`.
+- **For C# 15 callers (.NET 11 SDK+ only), mark the union as a closed type.** The C# compiler then
+  checks that a `switch` expression handles every case. A case with no field cannot take part, and
+  callers in C# 14 get no check. `Match` stays for them. The attribute, the example, and the limits
+  are in `references/csharp-15.md`.
 - **`Sealed` and `AbstractClass` are not optional.** Without them, the type is not a static class.
   G# then does not see the extension methods: GS0159 for each call. C# accepts both forms.
 - **F# callers keep pattern matching.** A lambda with two parameters in one tuple, `(fun (w, h) -> ...)`,
@@ -398,6 +424,25 @@ and `Name:` is CS1739. `==` is reference equality. Tell callers to use `Equals`.
   function compiles to the same calls for C# and G#. Two functions with one name are FS0037.
 - **Only C# can author extension properties and static extension members** (C# 14), and G# cannot
   call them. A `Match` in F# reaches every language.
+
+## Interfaces
+
+**F# implements every interface explicitly.** A C# caller (`CS1061`) or G# caller (`GS0577`) cannot
+call `resource.Dispose()` directly on the class without casting to `IDisposable` (C# `using` still
+works on `IDisposable`). Add a public forwarding member on the type and delegate the interface
+member to it:
+
+```fsharp
+open System
+
+type FriendlyResource() =
+    member _.Dispose() = ()
+
+    interface IDisposable with
+        member this.Dispose() = this.Dispose()
+```
+
+C# and G# can then call `resource.Dispose()` directly with no cast.
 
 ## Events
 
@@ -415,12 +460,12 @@ Return `Task<'T>` from a public API. `task { ... }` is good, and `await` works i
 
 ## Nullability
 
-| In F# | In metadata | Effect for a caller |
-|---|---|---|
-| `string` | Non-null. | C# warns for a null (CS8625, CS8604). G# gives no diagnostic, so validate at run time. |
-| `'T \| null` with `when 'T: not null and 'T: not struct` | `T?` with `where T : class`. | The caller gets a null warning in C#, and a nil check in G#. |
-| `'T \| null` with no constraint, through `Unchecked.withNull` | `T?` with no constraint. | Same in C# and G#. In F#, the result is `T \| null` only with an explicit type argument and an annotation. |
-| `'T` alone | No null state. | C# gives no warning at that position. G# shows `T!`. |
+| In F#                                                                                                     | In metadata                  | Effect for a caller                                                                                        |
+| --------------------------------------------------------------------------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `string`                                                                                                  | Non-null.                    | C# warns for a null (CS8625, CS8604). G# gives no diagnostic, so validate at run time.                     |
+| `'T \| null` with `when 'T: not null and 'T: not struct`                                                  | `T?` with `where T : class`. | The caller gets a null warning in C#, and a nil check in G#.                                               |
+| `'T \| null` with no constraint, through `Unchecked.withNull` (F# 11 / .NET 11 SDK only; FS0039 on F# 10) | `T?` with no constraint.     | Same in C# and G#. In F#, the result is `T \| null` only with an explicit type argument and an annotation. |
+| `'T` alone                                                                                                | No null state.               | C# gives no warning at that position. G# shows `T!`.                                                       |
 
 - **Validate each argument at run time when G# calls the library.** G# does not check an argument.
   The lab got `NullReferenceException` at run time for a null that went into a non-null parameter.
@@ -428,25 +473,26 @@ Return `Task<'T>` from a public API. `task { ... }` is good, and `await` works i
 - **Each `option` position is nullable in metadata**, because `None` is `null`. Write the type of
   a `None` value as `FSharpOption<T>?` in C# and in G#.
 - **Write the rules for an F# caller of a C# library the same way**: match on a `T | null` value,
-  annotate a generic `T?` result, and do not depend on `[NotNullWhen]` and `[AllowNull]`. A C#
-  member with an unconstrained `T?` is FS3265 at a call with a value-type argument.
-  `references/diagnostics.md` has the list.
+  annotate a generic `T?` result, and do not depend on `[NotNullWhen]` and `[AllowNull]` (and on
+  F# 10, `[NotNullIfNotNull]` is not read either: FS3261). A C# member with an unconstrained `T?`
+  is FS3265 at a call with a value-type argument; `[MaybeNullWhen(false)] out T` avoids FS3265 and
+  matches BCL `Dictionary<TKey, TValue>.TryGetValue`. `references/diagnostics.md` has the list.
 
 ## Point the callers at the package
 
-`FSharp.Interop.Extensions` is in the folder of the same name. It is for `net10.0`, depends on
-`FSharp.Core` 11.0.101, and has 98 members:
+`FSharp.Interop.Extensions` is in `src/FSharp.Interop.Extensions`. It is for `net10.0`, depends on
+`FSharp.Core` 10.0.100, and has 104 members (plus `ActionObserver<T>`):
 
-| For | The callers get |
-|---|---|
-| `option`, `voption` | `IsSome`, `IsNone`, `TryGetValue`, `GetValueOrDefault`, `Where`, `Map`, `Bind`, `Match`, `Iterate`, `ToEnumerable`, `ToNullable`, `ToObj`, and conversions |
-| `Result` | `Map`, `MapError`, `Bind`, `Match`, `TryGetOk`, `TryGetError`, `GetOkOrDefault`, `Unwrap`, `Iterate`, `ToEnumerable`, `ToOption`, `Deconstruct` |
-| `Choice` | `Match` for 2 to 7 cases |
-| function values | `ToFSharpFunc` for each delegate shape, `ToFunc`, `ToAction`, `Invoke`, `Run`, `Apply` |
-| `list`, `Map`, `Set` | `ToFSharpList`, `ToFSharpMap`, `ToFSharpSet`, `Cons`, `AsReadOnlyCollection` |
-| `Async` | `AsTask`, `GetAwaiter`, `ToAsync` |
-| events | `Subscribe`, and `ActionObserver<T>` |
-| authoring | `Some`, `None`, `OfNullable`, `OfObj` |
+| For                  | The callers get                                                                                                                                            |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `option`, `voption`  | `IsSome`, `IsNone`, `TryGetValue`, `GetValueOrDefault`, `Where`, `Map`, `Bind`, `Match`, `Iterate`, `ToEnumerable`, `ToNullable`, `ToObj`, and conversions |
+| `Result`             | `Map`, `MapError`, `Bind`, `Match`, `TryGetOk`, `TryGetError`, `GetOkOrDefault`, `Unwrap`, `Iterate`, `ToEnumerable`, `ToOption`, `Deconstruct`            |
+| `Choice`             | `Match` for 2 to 7 cases                                                                                                                                   |
+| function values      | `ToFSharpFunc` for each delegate shape (`Func` 0–3, `Action` 0–3), `ToFunc`, `ToFunc2`, `ToFunc3`, `ToAction`, `Invoke`, `Run`, `Apply`                    |
+| `list`, `Map`, `Set` | `ToFSharpList`, `ToFSharpMap`, `ToFSharpSet`, `Cons`, `AsReadOnlyCollection`                                                                               |
+| `Async`              | `AsTask`, `GetAwaiter`, `ToAsync` (`Task` and `Task<T>`)                                                                                                   |
+| events               | `Subscribe`, and `ActionObserver<T>`                                                                                                                       |
+| authoring            | `Some`, `None`, `OfNullable`, `OfObj`, plus C# 14 `From` / `Ok` / `Error` static factories                                                                 |
 
 - Members in the namespace `FSharp.Interop.Extensions.CSharp` need C# 14 at the caller. G# cannot
   call them. Keep the other namespace for every language.
@@ -462,23 +508,26 @@ Return `Task<'T>` from a public API. `task { ... }` is good, and `await` works i
 
 ## Verify with consumers
 
-1. Copy `assets/consumers/Cs`, `Gs`, and `Fs` into a folder next to the folder of the F# library.
-   The project files expect the library at `..\..\YourLibrary\YourLibrary.fsproj`. Change that
-   path, and the namespace in each program file.
+1. Copy `assets/consumers/Cs` and `Gs` (and optionally `Fs` if verifying F# calls to the CLR
+   surface) into a folder next to the folder of the F# library. The project files expect the
+   library at `..\..\YourLibrary\YourLibrary.fsproj`. Change that path, and the namespace in each
+   program file.
 2. Keep `<Nullable>enable</Nullable>` and `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`
-   in the C# and the F# consumer. G# needs the SDK `Gsharp.NET.Sdk` from NuGet.
+   in the C# (and optional F#) consumer. G# needs the SDK `Gsharp.NET.Sdk` from NuGet.
 3. Call each public member once. Print `ok` or `FAIL` for each call. The exit code is the number
    of failed checks, so a script can use the result.
-4. Build all three. A warning in a consumer is a defect in the F# source, or in the call. Fix the
-   source when the call is a correct use of the API.
+4. Build the consumers. A warning in a consumer is a defect in the F# source, or in the call. Fix
+   the source when the call is a correct use of the API.
 5. When a result matters for the user, keep the evidence. Write the failing line as a comment that
    starts with `FAILS with` and the diagnostic, as the lab does. The build stays clean.
 6. In G#, `await` is not allowed in `Main`: GS0574. Put the body in an `async func`, and call it
    with `.Result` from `Main`.
-7. For a check that needs C# 15 (a closed union, `with(...)`), set `<LangVersion>15</LangVersion>`
-   in the project file of the C# consumer. `net10.0` gives C# 14 by default. Do not pass
-   `-p:LangVersion` on the command line: it reaches the F# project too, and F# rejects it (FS0246).
-8. For the null state of each public position of the library, run the audit script:
+7. For a check that needs C# 15 (a closed union, `with(...)`, requires .NET 11 SDK+), set
+   `<LangVersion>15</LangVersion>` in the project file of the C# consumer. `net10.0` gives C# 14
+   by default. Do not pass `-p:LangVersion` on the command line: it reaches the F# project too,
+   and F# rejects it (FS0246).
+8. For the null state of each public constructor, method, property, and field of the library, run
+   the audit script:
 
    ```text
    dotnet run --file <this skill>/scripts/nullability-audit.cs -- <path-to-the-library.dll>

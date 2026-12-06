@@ -44,35 +44,35 @@ gives a migration diagnostic (GS0307). The lab did not test an imported member w
 
 ## What G# can call
 
-| F# or C# form | In G# |
-|---|---|
-| Module function, static member, constructor | A normal call. |
-| `?x: 'T` with `[<Optional>]` | `m()`, `m(value)`, `m(nil)`, and `m(x: value)`. See Optional arguments below. |
-| A plain parameter with `[<Optional; DefaultParameterValue>]` | Good with no arguments, with all arguments, or with named arguments. A call that omits only the trailing arguments is GS0159. |
-| Overloads | Good. The probe called `With("Alan")` and `With(37)`. A lambda needs its parameter type when the overloads share a name: `MapPrice((x int32) -> x * 2, 10)`. There, `x -> x * 2` is GS0159 with GS0304. One method of that name takes a lambda with no type. |
-| Record | Read-only. Assignment is GS0127. `with` is GS0161. |
-| Reference union | `if shape is Shape.Circle { ... shape.Radius ... }`. The `is` gives a smart cast. |
-| Struct union | The `Is*` properties and the fields. |
-| Extension method with `[Extension]` | Called like an instance method, when the namespace is imported. |
-| `IEvent` with `[<CLIEvent>]` | `+=` and `-=`. |
-| `Task<'T>` | `await`. |
-| `option`, `voption` | `FSharpOption[T]?` and `FSharpValueOption[T]`. `None` is `nil`. A plain value goes where an option is expected: `op_Implicit` in FSharp.Core 11 makes a `Some`. `FSharpOption[string].Some(nil)` is GS0155. |
+| F# or C# form                                                | In G#                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Module function, static member, constructor                  | A normal call.                                                                                                                                                                                                                                               |
+| `?x: 'T` with `[<Optional>]`                                 | `m()`, `m(value)`, `m(nil)`, and `m(x: value)`. See Optional arguments below.                                                                                                                                                                                |
+| A plain parameter with `[<Optional; DefaultParameterValue>]` | Good with no arguments, with all arguments, or with named arguments. A call that omits only the trailing arguments is GS0159.                                                                                                                                |
+| Overloads                                                    | Good. The probe called `With("Alan")` and `With(37)`. A lambda needs its parameter type when the overloads share a name: `MapPrice((x int32) -> x * 2, 10)`. There, `x -> x * 2` is GS0159 with GS0304. One method of that name takes a lambda with no type. |
+| Record                                                       | Read-only. Assignment is GS0127. `with` is GS0161.                                                                                                                                                                                                           |
+| Reference union                                              | `if shape is Shape.Circle { ... shape.Radius ... }`. The `is` gives a smart cast.                                                                                                                                                                            |
+| Struct union                                                 | The `Is*` properties and the fields.                                                                                                                                                                                                                         |
+| Extension method with `[Extension]`                          | Called like an instance method, when the namespace is imported.                                                                                                                                                                                              |
+| `IEvent` with `[<CLIEvent>]`                                 | `+=` and `-=`.                                                                                                                                                                                                                                               |
+| `Task<'T>`                                                   | `await`.                                                                                                                                                                                                                                                     |
+| `option`, `voption`                                          | `FSharpOption[T]?` and `FSharpValueOption[T]`. `None` is `nil`. A plain value goes where an option is expected: `op_Implicit` in FSharp.Core 10 (available since FSharp.Core 9) makes a `Some`. `FSharpOption[string].Some(nil)` is GS0155.                  |
 
 ## Optional arguments in G#
 
 Each line was compiled in a probe with `Gsharp.NET.Sdk` 0.6.46. An F# method recorded what it
 received.
 
-| In F# | `m()` | `m(value)` | `m(nil)` |
-|---|---|---|---|
-| `[<Optional>] ?x: 'T` | `None` | `Some value` | `None` |
-| `[<Optional; DefaultParameterValue(null)>] ?x: 'T` | `None` | `Some value` | `None` |
-| `[<Optional>] x: string \| null` | **`""`**, not `null` | the value | `null` |
-| `[<Optional; DefaultParameterValue(null: string \| null)>] x: string \| null` | `null` | the value | `null` |
-| `[<Optional>] x: 'T when 'T: not struct` (a class) | `null` | the value | `null` |
-| `[<Optional>] x: int` | **`InvalidProgramException`** | the value | GS0159 |
-| `[<Optional>] x: Nullable<int>` | **`InvalidProgramException`** | the value | no value |
-| `[<Optional; DefaultParameterValue(new Nullable<int>())>] x: Nullable<int>` | no value | the value | no value |
+| In F#                                                                         | `m()`                         | `m(value)`   | `m(nil)` |
+| ----------------------------------------------------------------------------- | ----------------------------- | ------------ | -------- |
+| `[<Optional>] ?x: 'T`                                                         | `None`                        | `Some value` | `None`   |
+| `[<Optional; DefaultParameterValue(null)>] ?x: 'T`                            | `None`                        | `Some value` | `None`   |
+| `[<Optional>] x: string \| null`                                              | **`""`**, not `null`          | the value    | `null`   |
+| `[<Optional; DefaultParameterValue(null: string \| null)>] x: string \| null` | `null`                        | the value    | `null`   |
+| `[<Optional>] x: 'T when 'T: not struct` (a class)                            | `null`                        | the value    | `null`   |
+| `[<Optional>] x: int`                                                         | **`InvalidProgramException`** | the value    | GS0159   |
+| `[<Optional>] x: Nullable<int>`                                               | **`InvalidProgramException`** | the value    | no value |
+| `[<Optional; DefaultParameterValue(new Nullable<int>())>] x: Nullable<int>`   | no value                      | the value    | no value |
 
 - **`InvalidProgramException`** comes when the method with the call is JIT-compiled. The build
   gave no diagnostic.
@@ -82,16 +82,17 @@ received.
 
 ## What G# cannot call
 
-| Form | Diagnostic | The fix in F# |
-|---|---|---|
-| `FuncConvert.FromFunc` | GS0154 | A delegate overload of the function. Else `FSharpFunc[T, U].FromConverter(...)` at the call. |
-| `await` on `Async<'T>` (`FSharpAsync[T]`) | GS0133 | Return `Task<'T>`. Else `AsTask()` at the call. An extension `GetAwaiter` does not help: verified. |
-| Extension property, static extension member (C# 14) | GS0158, GS0159 | Author the member in F# as an extension method. |
-| `Add` on an `IEvent` with no attribute | GS0159 | `[<CLIEvent>]`. |
-| A lambda for a function-typed parameter | GS0159, GS0304 | A delegate overload of the function. |
-| A partial application of a method | GS0159 | A member for the one-argument form. |
-| An extension class without `Sealed` and `AbstractClass` | GS0159 for each call | `[<Sealed; AbstractClass; Extension>]` on the type. |
-| Two extension methods with one signature in scope | GS0160 | One set of extension methods per application. |
+| Form                                                            | Diagnostic           | The fix in F#                                                                                      |
+| --------------------------------------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------- |
+| `FuncConvert.FromFunc`                                          | GS0154               | A delegate overload of the function. Else `FSharpFunc[T, U].FromConverter(...)` at the call.       |
+| `await` on `Async<'T>` (`FSharpAsync[T]`)                       | GS0133               | Return `Task<'T>`. Else `AsTask()` at the call. An extension `GetAwaiter` does not help: verified. |
+| Extension property, static extension member (C# 14)             | GS0158, GS0159       | Author the member in F# as an extension method.                                                    |
+| `Add` on an `IEvent` with no attribute                          | GS0159               | `[<CLIEvent>]`.                                                                                    |
+| Explicit interface member called on the class (`raw.Dispose()`) | GS0577               | Add a public forwarding member on the class and delegate the interface member to it.               |
+| A lambda for a function-typed parameter                         | GS0159, GS0304       | A delegate overload of the function.                                                               |
+| A partial application of a method                               | GS0159               | A member for the one-argument form.                                                                |
+| An extension class without `Sealed` and `AbstractClass`         | GS0159 for each call | `[<Sealed; AbstractClass; Extension>]` on the type.                                                |
+| Two extension methods with one signature in scope               | GS0160               | One set of extension methods per application.                                                      |
 
 ## Nil and null
 

@@ -1,0 +1,16 @@
+<Project Sdk="Gsharp.NET.Sdk/0.6.46">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>FSharp.Interop.Extensions.Tests.Gs</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\FSharp.Interop.Extensions\FSharp.Interop.Extensions.csproj" />
+    <!-- The F# API under test: the lab library. -->
+    <ProjectReference Include="..\..\lab\InteropLab.Fs\InteropLab.Fs.fsproj" />
+  </ItemGroup>
+
+</Project>
