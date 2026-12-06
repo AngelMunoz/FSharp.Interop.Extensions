@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- F# 9+: enables nullness checking. -->
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <!-- A warning stops the build. A clean build is then the proof that F# code can call the
+         library null-safely: the members with an out parameter have the null state in F#. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FSharp.Interop.Extensions\FSharp.Interop.Extensions.csproj" />
+    <!-- The F# API under test: the lab library. -->
+    <ProjectReference Include="..\InteropLab.Fs\InteropLab.Fs.fsproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.fs" />
+  </ItemGroup>
+
+</Project>

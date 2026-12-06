@@ -1,0 +1,213 @@
+# FSharp.Interop.Extensions
+
+Extension methods that make the types of FSharp.Core easy to **author** and to **consume** from
+C# and other CLR languages: `option`, `voption`, `Result`, `Choice`, `list`, `Map`, `Set`,
+`Async`, events, and function values.
+
+An F# library can use these types freely in its public API. Its C# and G# callers add this one
+package, instead of writing the same helpers again for each library.
+
+## Requirements
+
+- `net10.0`.
+- FSharp.Core 11.0.101 or later. The package depends on it.
+- C# 14 for the members in the namespace `FSharp.Interop.Extensions.CSharp`. Everything else
+  works from C#, from G#, and from F#.
+
+## Install
+
+```text
+dotnet add package FSharp.Interop.Extensions
+```
+
+## Consume
+
+The examples use an F# API with these shapes:
+
+```fsharp
+module Options =
+    let tryParseInt (text: string) : int option = ...
+    let tryParseIntValue (text: string) : int voption = ...
+    let validateAge (age: int) : Result<int, string> = ...
+    let classify (text: string) : Choice<int, string, bool> = ...
+
+module Asyncs =
+    let addAsync (a: int, b: int) : Async<int> = ...
+```
+
+### option
+
+```csharp
+using FSharp.Interop.Extensions;
+using InteropLab.Fs;
+
+var some = Options.tryParseInt("42");
+var none = Options.tryParseInt("x");
+
+bool hasValue = some.IsSome();                   // true
+bool isNone = none.IsNone();                     // true
+
+if (none.TryGetValue(out var missing))           // false
+{
+    Console.WriteLine(missing);
+}
+
+string noneText = none.Match(x => x.ToString(), () => "none");   // "none"
+int? mapped = some.Map(x => x * 2)?.Value;                       // 84
+int fallback = none.GetValueOrDefault(-1);                       // -1
+```
+
+A lambda goes directly into every combinator. No `FSharpFunc`, no static accessor, and no null
+check before `Value`.
+
+### voption and Result
+
+```csharp
+string valueNone = Options.tryParseIntValue("x").Match(x => x.ToString(), () => "none");   // "none"
+
+var error = Options.validateAge(-1);
+
+string described = error.Match(v => $"ok {v}", m => $"error {m}");   // "error age must not be negative"
+bool hasError = error.TryGetError(out var message);                   // true
+bool hasOk = Options.validateAge(36).TryGetOk(out var age);          // true, age == 36
+string classified = Options.classify("42").Match(v => $"int {v}", s => $"text {s}", b => $"bool {b}");   // "int 42"
+```
+
+### Functions
+
+An F# function value is not a delegate, so a lambda does not go into an F# parameter of a
+function type by itself. `ToFSharpFunc` wraps it in one call.
+
+```csharp
+Func<int, int> doubleIt = x => x * 2;
+int applied = Functions.apply(doubleIt.ToFSharpFunc(), 21);          // 42
+```
+
+### Async
+
+```csharp
+int sum = await Asyncs.addAsync(3, 4);                    // 7. In C#, await works directly.
+int viaTask = await Asyncs.addAsync(3, 4).AsTask();       // 7. In G#, use AsTask first.
+```
+
+### Events
+
+```csharp
+using var subscription = counter.RawChanged.Subscribe(value => Console.WriteLine(value));
+counter.Increment();
+```
+
+### Reading a collection needs no help
+
+An F# list is an `IReadOnlyList<T>`, a Map is an `IReadOnlyDictionary<TKey, TValue>`, and a Set
+is an `IReadOnlyCollection<T>`. `foreach`, the indexer, LINQ, `TryGetValue`, and `Count` work
+directly.
+
+## Author
+
+### Lists, maps, and sets
+
+```csharp
+using FSharp.Interop.Extensions;
+using Microsoft.FSharp.Collections;
+
+var list = new[] { 7, 8, 9 }.ToFSharpList();                 // from an array, a List<T>, any sequence
+FSharpList<int> literal = [1, 2, 3];                         // a C# 12 collection expression
+var consed = list.Cons(6);                                   // prepend
+
+var map = new Dictionary<string, int> { ["a"] = 1 }.ToFSharpMap();
+var fromTuples = new[] { ("a", 1), ("b", 2) }.ToFSharpMap();
+
+FSharpSet<int> set = [3, 1, 2];                              // a collection expression
+var fromArray = new[] { 3, 1, 2 }.ToFSharpSet();
+```
+
+A map has no collection expression in C#, because its type has no builder attribute. Use the
+extension methods.
+
+### Options and results
+
+```csharp
+using FSharp.Interop.Extensions;
+using Microsoft.FSharp.Core;
+
+var some = OptionExtensions.Some(42);                        // FSharpOption<int>
+FSharpOption<int> implicitSome = 42;                         // the same, by an implicit conversion of FSharp.Core 11
+FSharpOption<int>? none = OptionExtensions.None<int>();      // None, with a nullable type
+FSharpOption<int>? fromNullable = ((int?)7).ToOption();      // a nullable with a value
+FSharpOption<string>? fromReference = maybeName.ToOption();  // string? : None for null
+
+var ok = FSharpResult<int, string>.NewOk(1);                 // from FSharp.Core
+```
+
+### The C# 14 form
+
+The namespace `FSharp.Interop.Extensions.CSharp` has extension properties, static factories on
+the types, and enumeration. G# cannot call these members, and C# 13 and earlier cannot use them.
+
+```csharp
+using FSharp.Interop.Extensions.CSharp;
+
+bool hasValue = Options.tryParseInt("42").HasValue;
+int valueOrDefault = Options.tryParseInt("x").ValueOrDefault;
+
+foreach (var value in Options.tryParseInt("42"))
+{
+    Console.WriteLine(value);
+}
+
+var list = FSharpList<int>.From(1, 2, 3);
+var set = FSharpSet<int>.From(3, 1, 2);
+var map = FSharpMap<string, int>.From(("a", 1), ("b", 2));
+var ok = FSharpResult<int, string>.Ok(1);
+var error = FSharpResult<int, string>.Error("bad");
+```
+
+## What is in the package
+
+| F# type | Read and consume | Author |
+|---|---|---|
+| `option` | `IsSome`, `IsNone`, `TryGetValue`, `GetValueOrDefault`, `Where`, `Map`, `Bind`, `Match`, `Iterate`, `ToEnumerable`, `ToNullable`, `ToObj`, `ToValueOption` | `Some`, `None`, `OfNullable`, `OfObj`, `ToOption` |
+| `voption` | `IsSome`, `IsNone`, `TryGetValue`, `GetValueOrDefault`, `Where`, `Map`, `Bind`, `Match`, `Iterate`, `ToEnumerable`, `ToNullable`, `ToObj`, `ToOption` | `Some`, `None`, `OfNullable`, `OfObj`, `ToValueOption` |
+| `Result` | `Map`, `MapError`, `Bind`, `Match`, `TryGetOk`, `TryGetError`, `GetOkOrDefault`, `Unwrap`, `Iterate`, `ToEnumerable`, `ToOption`, `Deconstruct` | `NewOk`, `NewError` from FSharp.Core |
+| `Choice` (2 to 7 cases) | `Match` | the nested case types |
+| functions | `ToFunc`, `ToFunc2`, `ToAction`, `Invoke`, `Run`, `Apply` | `ToFSharpFunc` for each delegate shape |
+| `list` | `foreach`, the indexer, and LINQ work directly | `ToFSharpList`, `Cons`, a collection expression |
+| `Map` | `IReadOnlyDictionary` works directly | `ToFSharpMap` from pairs or tuples |
+| `Set` | `IReadOnlyCollection` works directly | `ToFSharpSet`, a collection expression |
+| `Async` | `AsTask`, and `await` in C# | `ToAsync` from a task |
+| events | `Subscribe` for events that are not CLI events | |
+| `IObserver<T>` | `ActionObserver<T>` makes one from delegates | |
+
+## Notes
+
+- **The combinators have the semantics of the F# module functions.** `Map` is `Option.map`,
+  `Bind` is `Option.bind`, and so on. They take a .NET delegate instead of an F# function.
+- **FSharp.Core 11 converts a value to `Some` in C#.** `FSharpOption<T>` and `FSharpValueOption<T>`
+  have an implicit conversion from `T`. A plain value goes into a parameter of an option type, and
+  a value that may be null gives a warning (CS8604). `null` does not convert. It is the `None` of
+  the parameter.
+- **`None` is a null reference.** The type of an option value is nullable in every other CLR
+  language. The methods accept a `None` receiver.
+- **A duplicate key in a map is not an error.** The pair that comes last wins, the same as in
+  `Map.ofSeq`.
+- **`await` starts the computation.** An F# `Async` value is a description of a computation. To
+  await the same value twice runs it twice.
+- **F# code does not need this package.** It has pattern matching. If F# code does call the
+  members with a nullable type parameter (`TryGetValue`, `TryGetOk`, `TryGetError`,
+  `GetValueOrDefault`), then the F# compiler warns with FS3265 when the payload is a value type.
+  With a reference-type payload, the null state is kept and a dereference warns with FS3261.
+
+## For the author of an F# library
+
+This package covers the types of FSharp.Core. Three things are specific to each library, and
+only the F# source can do them:
+
+- A **delegate overload** next to each public function-typed parameter, so that a lambda goes
+  into the call without `ToFSharpFunc`.
+- `[<CompiledName>]`, and `[<Optional>]` on each `?` argument, so that names read naturally and
+  optional arguments can be left out in the other languages.
+- A **`Match`** for each public union, and copy helpers for each public record.
+
+The repository has the guide for these, with a rule and an example for each. It is also a skill for
+a coding agent, in `.agents/skills/fsharp-clr-agnostic-api`: [InteropLab](https://github.com/AngelMunoz/InteropLab).

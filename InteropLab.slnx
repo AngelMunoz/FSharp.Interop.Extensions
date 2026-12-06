@@ -5,4 +5,9 @@
   <Project Path="InteropLab.Gs/InteropLab.Gs.gsproj" Type="f1526b4d-c1a8-4b42-b2f7-48da6f9ca033" />
   <Project Path="InteropLab.Polyfills.Cs/InteropLab.Polyfills.Cs.csproj" />
   <Project Path="InteropLab.Polyfills.Fs/InteropLab.Polyfills.Fs.fsproj" />
+  <!-- The library that came out of the lab, and its tests from C#, F#, and G#. -->
+  <Project Path="FSharp.Interop.Extensions/FSharp.Interop.Extensions.csproj" />
+  <Project Path="FSharp.Interop.Extensions.Tests/FSharp.Interop.Extensions.Tests.csproj" />
+  <Project Path="FSharp.Interop.Extensions.Tests.Fs/FSharp.Interop.Extensions.Tests.Fs.fsproj" />
+  <Project Path="FSharp.Interop.Extensions.Tests.Gs/FSharp.Interop.Extensions.Tests.Gs.gsproj" Type="f1526b4d-c1a8-4b42-b2f7-48da6f9ca033" />
 </Solution>

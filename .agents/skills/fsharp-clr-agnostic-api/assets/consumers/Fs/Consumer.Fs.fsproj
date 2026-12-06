@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <!-- F# 9+: enables nullness checking. -->
+    <Nullable>enable</Nullable>
+    <!-- A warning stops the build. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 1. Change the path to the F# library. The path of the package is for the InteropLab
+         repository. F# code needs the package only to check that its members keep the null state. -->
+    <ProjectReference Include="..\..\YourLibrary\YourLibrary.fsproj" />
+    <ProjectReference Include="..\..\FSharp.Interop.Extensions\FSharp.Interop.Extensions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.fs" />
+  </ItemGroup>
+
+</Project>

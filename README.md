@@ -12,6 +12,9 @@ Each result in this document comes from a build or a run of the lab.
 A comment that starts with `FAILS with` gives the diagnostic of a line that a compiler rejects.
 That line is a comment, so the build stays clean.
 
+The lab has two results of its own: a library for NuGet, `FSharp.Interop.Extensions`, and a skill
+for the author of an F# library. Both are at the end of this document: "The library" and "The skill".
+
 ## Build and run
 
 ```text
@@ -20,10 +23,14 @@ dotnet build InteropLab.slnx
 dotnet run --project InteropLab.Cs --no-build
 dotnet run --project InteropLab.Gs --no-build
 dotnet run --project InteropLab.FsConsumer --no-build
+dotnet test FSharp.Interop.Extensions.Tests --no-build
+dotnet run --project FSharp.Interop.Extensions.Tests.Gs --no-build
+dotnet run --project FSharp.Interop.Extensions.Tests.Fs --no-build
 ```
 
 The build gives 0 errors and 0 warnings.
 Each consumer exits with code 0.
+The 84 tests of the library pass, and each check program of the library exits with code 0.
 The G# project uses the SDK `Gsharp.NET.Sdk` version 0.6.46. NuGet must be able to download that SDK.
 
 | Part | Version in the lab |
@@ -43,6 +50,11 @@ The G# project uses the SDK `Gsharp.NET.Sdk` version 0.6.46. NuGet must be able 
 | `InteropLab.Cs` | The C# consumer. |
 | `InteropLab.Gs` | The G# consumer. |
 | `InteropLab.FsConsumer` | An F# consumer of the 9 C# methods. Warnings are errors in this project. |
+| `FSharp.Interop.Extensions` | The library for NuGet. Authored in C#. |
+| `FSharp.Interop.Extensions.Tests` | 84 xUnit tests from C#. `ReadmeExamplesTests` runs each block of the README of the package. `NullabilityAuditTests` reads the null state of each public position. |
+| `FSharp.Interop.Extensions.Tests.Gs` | 53 checks from G#. |
+| `FSharp.Interop.Extensions.Tests.Fs` | 13 checks from F#. Warnings are errors in this project. |
+| `.agents/skills/fsharp-clr-agnostic-api` | The skill for the author of an F# library. |
 
 Files of the F# library:
 
@@ -184,6 +196,14 @@ The two sections print the same 41 lines in the G# consumer.
 | G# reserved word | Change the member name in F#. | G# reads the member. | Not in the lab. `Widget` shows the problem. |
 | Anonymous record in a public API | Use a named record. | C# and G# can write the type name. | Not in the lab. `coordinates` shows the problem. |
 
+The first fix has a cost that the lab did not see, because only the C# and G# consumers call `Validator`.
+The two overloads have one name in F#. From F#, a call with a lambda or with a named function is FS0041.
+Two names in F#, with one `[<CompiledName>]`, give F# callers a bare lambda again. See "The skill".
+
+The second fix has a shorter form, which the lab does not use. `[<Optional>]` on a `?` argument
+makes the argument optional in C# and in G# too, with no default value. F# callers then leave it out
+as well. See "The skill".
+
 ## Question 3. C# or F# as the language for a polyfill
 
 Both polyfills have the same 60 members with the same signatures. A reflection diff shows this.
@@ -266,11 +286,14 @@ It reads each public parameter, return value, and property of a reference type w
 | `InteropLab.Fs` | 176 | 128 | 45 | 3 |
 | `InteropLab.Polyfills.Cs` | 146 | 87 | 59 | 0 |
 | `InteropLab.Polyfills.Fs` | 131 | 81 | 25 | 25 |
+| `FSharp.Interop.Extensions` | 193 | 119 | 72 | 2 |
 | `FSharp.Core` | 4443 | 34 | 0 | 4409 |
 
 A position with no null state gives no warning in C#.
 G# shows a platform type (`T!`) at that position.
 All positions with no null state in the two F# projects have a type parameter type.
+The row of the library comes from the test `NullabilityAuditTests`, which runs the same audit.
+Its 2 positions are on the compiled form of two static extension members of C# 14. See "The library".
 
 ### C# to F#
 
@@ -287,6 +310,7 @@ A clean build shows that each line is null-safe.
 | `T?` with `where T : class` | Same as the row above. |
 | `T?` with `where T : notnull` | Same as the row above. |
 | `T?` with `where T : struct` | `Nullable<T>` |
+| `T?` with no constraint, at a call with a value-type argument (`TryGetOk<int, string>`) | FS3265 at the call. F# has no `int \| null`, so the null state of that value is not reported correctly. |
 | `[AllowNull]` on a parameter | Not read. F# treats the parameter as non-null. |
 | `[NotNullWhen(true)]` on an `out` parameter | Not read. The value stays `string | null`. |
 | `[NotNullIfNotNull]` on a return value | Read. No warning. |
@@ -330,6 +354,171 @@ For F# code that uses a C# library:
 1. Set `<Nullable>enable</Nullable>` and `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`.
 2. For a generic `T?` result, write an explicit type argument and an annotation, or match on the result.
 3. Do not depend on `[AllowNull]` and `[NotNullWhen]`.
+4. Do not call a member that has an unconstrained `T?` with a value-type argument. The call is FS3265. Use pattern matching instead.
+
+## The library: FSharp.Interop.Extensions
+
+The two polyfills answer question 3. They stay as they are, with their 60 members for the types of
+the lab. The library is the version for NuGet. It has only the types of FSharp.Core, so that each F#
+library can use it. Its callers add one package, instead of a polyfill for each library.
+
+| Property | Value |
+|---|---|
+| Package id | `FSharp.Interop.Extensions` |
+| Version | 0.1.0 |
+| Target framework | `net10.0` |
+| Dependency | `FSharp.Core` 11.0.101 |
+| Language of the source | C# 14, with `<Nullable>enable</Nullable>` and warnings as errors |
+| Namespaces | `FSharp.Interop.Extensions` for every language. `FSharp.Interop.Extensions.CSharp` for the C# 14 form. |
+| In the package | The assembly, its XML documentation, and a README for NuGet |
+
+The language is C#, because only C# can author the members of the C# 14 form (question 3).
+Nothing in C# 15 changes the package. Its attribute for a checked `switch` goes on the type
+itself, which is in FSharp.Core, and its `with(...)` reaches the builder of a type, not an
+extension method. The two features matter for the F# source. See "The skill".
+
+### Members
+
+| Kind | Count | Languages |
+|---|---|---|
+| Extension methods, such as `TryGetValue` and `ToFSharpList` | 76 | C#, G#, F# |
+| Static helpers: `Some`, `None`, `OfNullable`, `OfObj` | 8 | C#, G#, F# |
+| Extension properties `HasValue` and `ValueOrDefault` | 4 | C# 14 |
+| `GetEnumerator` on `option` and `voption`, for `foreach` | 2 | C# 14 |
+| Static factories: `From` on `FSharpList`, `FSharpSet`, and `FSharpMap`. `Ok` and `Error` on `FSharpResult`. | 8 | C# 14 |
+
+The type `ActionObserver<T>` is public too. It makes an `IObserver<T>` from delegates.
+The README of the package has a table with each member: `FSharp.Interop.Extensions/README.md`.
+
+The library has these members, and the polyfills of the lab do not:
+
+- `TryGetValue` for `option` and `voption`. `TryGetOk` and `TryGetError` for `Result`. Each is one call in the shape of `Dictionary.TryGetValue`, and the value needs no null check.
+- `GetAwaiter` for `Async<T>`, so that `await` works in C#. G# still needs `AsTask` (GS0133).
+- `Match` for `Choice` with 4 to 7 cases. The lab has 2 and 3.
+- `Deconstruct` and `ToEnumerable` for `Result`.
+- For `voption`: `Where`, `Bind`, `Iterate`, `ToEnumerable`, and `ToObj`.
+- `Some` for both option types. `ToOption` and `ToValueOption` from a `Nullable<T>`, or from a reference that can be null.
+- The type `ActionObserver<T>`.
+- In the C# 14 form: `HasValue` and `ValueOrDefault` for `voption`, `GetEnumerator` for both option types, `From` for `FSharpSet` and `FSharpMap`, and `Ok` and `Error` for `FSharpResult`.
+
+The lab polyfills also have members for the types of the lab, such as `WithAge` and `Match` for
+`Shape`. The library has none of these. A member for a type of one library does not belong in a
+package for every library. The skill shows how the F# source makes them.
+
+### Checks
+
+| Check | Command | Result |
+|---|---|---|
+| Build of the solution | `dotnet build InteropLab.slnx` | 0 errors, 0 warnings |
+| Tests from C# | `dotnet test FSharp.Interop.Extensions.Tests` | 84 tests pass |
+| Each line of the library runs in the tests | `dotnet test FSharp.Interop.Extensions.Tests --collect "XPlat Code Coverage"` | 100% of the lines |
+| Checks from G# | `dotnet run --project FSharp.Interop.Extensions.Tests.Gs` | 53 checks pass. Exit code 0. |
+| Checks from F# | `dotnet run --project FSharp.Interop.Extensions.Tests.Fs` | 13 checks pass. Exit code 0. |
+| Package | `dotnet pack FSharp.Interop.Extensions -c Release` | `bin/Release/FSharp.Interop.Extensions.0.1.0.nupkg`, and a `.snupkg` with the symbols |
+| The package in a new app | A local NuGet feed. One new C# app with warnings as errors, and one new G# app. | Both build and run. The DLL in each app is the DLL of the package. |
+
+The three test projects call the members through the F# API of the lab, `InteropLab.Fs`.
+Each failed check adds 1 to the exit code of a check program. One injected failure in each program
+gave the exit code 1.
+
+### Results from the work on the library
+
+| Result | Where |
+|---|---|
+| C# does not infer `T` of a `Nullable<T>` parameter from an `int`. `5.ToOption()` is CS0452, and `OfNullable(5)` is CS0411. Write `((int?)5).ToOption()` or `Some(5)`. | `OptionTests.cs` |
+| A map from a sequence with a duplicate key is no error. The pair that comes last wins, the same as in `Map.ofSeq`. | `CollectionTests.cs` |
+| An instance method wins over an extension method with the same name, when the argument fits. `IObservable<T>.Subscribe` wins over the extension `Subscribe`. | `AsyncAndEventTests.cs` |
+| Two static extension members for two receiver types in one class collide (CS0111). One class for each receiver type. | `FSharp.Interop.Extensions/CSharp/CollectionFactories.cs` |
+| In F#, a C# `out T?` becomes `T \| null`. With a reference type, the null state is kept, and a dereference is FS3261. With a value type, the call is FS3265. | `FSharp.Interop.Extensions.Tests.Fs/Program.fs` |
+| The compiled form of a static extension member has no null state for a parameter of a type parameter type. `ResultFactories.Ok` and `ResultFactories.Error` are the 2 positions of the library. | `NullabilityAuditTests.cs` |
+
+### Before the first publish
+
+- The package has no license.
+- The project has no `Authors`. NuGet writes the package id as the author.
+- The package id was free on nuget.org on 2026-12-05.
+
+## The skill: fsharp-clr-agnostic-api
+
+The skill is for the author of an F# library, in any repository. It has the rules that only the
+F# source can apply, the package for the rest, and a way to check both. A coding agent loads it
+when a user writes, reviews, or fixes a public F# API for other languages.
+
+| File in `.agents/skills/fsharp-clr-agnostic-api/` | Content |
+|---|---|
+| `SKILL.md` | The workflow and the rules: project settings, names, functions, optional arguments, `option` and `Result`, collections, records, unions, events, async, nullability, the package. |
+| `references/diagnostics.md` | A diagnostic in C#, in G#, or in F#, with the fix in the F# source. |
+| `references/gsharp.md` | The reserved words of G#, what G# can call, what G# passes for an omitted optional argument, nil and null, and the syntax of a consumer. |
+| `references/csharp-15.md` | The two features of C# 15 that matter for an F# library: a union that C# checks in a `switch`, and `with(...)` for a collection. |
+| `assets/consumers/` | A C#, a G#, and an F# consumer project to copy. Each check prints `ok` or `FAIL`. The exit code is the number of failed checks. |
+| `scripts/nullability-audit.cs` | The audit of question 4, for any assembly: `dotnet run --file nullability-audit.cs -- <assembly.dll>`. On `InteropLab.Fs` it prints the row of the audit table: 176, 128, 45, 3. |
+
+Each rule of the skill was compiled. Every block of F# in `SKILL.md` was copied into one library,
+which builds with `<Nullable>enable</Nullable>` and with warnings as errors. Each call in the tables
+below was made from C#, from G#, and from F#. The rules that are not in the tables above are these.
+
+| In F# | In C# and in G# |
+|---|---|
+| `[<Optional>] ?name: string, [<Optional>] ?age: int` | Optional in C# and in G#: `ada.With()`, `ada.With("Alan", 37)`, `ada.With(age: 37)`, and `ada.With(age: null)`. The parameter stays `FSharpOption<T>`, or `FSharpValueOption<T>` with `[<Struct>]`. With no attribute, the argument is required: CS7036 and GS0159. |
+| A plain value where an `option` or a `voption` is expected | C# and G# convert it to `Some`. The two types in FSharp.Core 11 have `op_Implicit`. `FSharpOption<string>.Some(null)` is CS8625 in C#, and GS0155 in G#. |
+| `[<Optional; DefaultParameterValue(null: string \| null)>]` on a `string \| null` parameter, and `[<Optional; DefaultParameterValue(new Nullable<int>())>]` on a `Nullable<int>` parameter | `string? name = null` and `int? age = null`. In G#, the defaults are needed. Without one, G# passes `""` for the string, and a G# caller that omits the value type gets `InvalidProgramException` at run time. |
+| `[<Optional; DefaultParameterValue(37)>] ?age: int` | No diagnostic. C# and G# pass `37` where the method expects an option. F# passes `None`. |
+| The method body of an `[<Optional>] ?x` argument, left out by the caller, or given `null` or `nil` | `None`, from C#, from G#, and from F#. `Some null` has one way in: an F# caller with `<Nullable>enable</Nullable>` off. |
+| `member this.Deconstruct(name: outref<string>, age: outref<int>)` on a record | `var (name, age) = person;` With `byref`, C# gives CS1620 and CS8129. |
+| The fields of a record in PascalCase | The properties are `Name` and `Age`. The parameters of the constructor are `name` and `age`: `new Person(name: "Ada", age: 36)`. `Name:` is CS1739. |
+| `Circle of Radius: float` | The property `Radius` on the nested type `Shape.Circle`. `NewCircle` gives the base type `Shape`. In F#, a named construction with the old name is FS3174. |
+| `[<CollectionBuilder>]` on a type, and a builder type with `Create(ReadOnlySpan<'T>)` | `Bag<int> bag = [1, 2, 3];` |
+| A constructor with no parameters, `IEnumerable<'T>`, and an `Add` method | `new Collector<int> { 1, 2, 3 };` |
+| `[<Sealed; AbstractClass; Extension>]` with a `Match` that takes a delegate for each case | `shape.Match(r => ..., (w, h) => ..., () => ...)` in C# and in G#. |
+| A member named `range`, `guard`, or `sequence` | GS0005, the same as `map`, `select`, and `go`. |
+| A lower-case name that is a reserved word of G#, with a PascalCase `[<CompiledName>]` | G# and C# see `Select`. F# callers keep `select`. |
+| A member named `add`, `remove`, `with`, or `base` | No diagnostic in G#. These are contextual words of G#. |
+| `[<IsClosedType>]` on a union. The F# library declares the attribute `internal`, because `net10.0` does not have it. | In C# 15, a `switch` expression over the case types is checked. A missing case is CS8509. A case with no field cannot take part (CS8846). In C# 14, nothing changes. |
+| A builder with a second `Create` method, with arguments before the span | In C# 15, `[with(comparer), "a"]`. In C# 14, `with(...)` is CS9327. |
+| `let add (a: int, b: int)` in a module, and `static member Add(a: int, b: int)` in a type | `add(int a, int b)`. Curried arguments give the same shape. In F#, the call is `add (1, 2)`. |
+| A public type named `Math` or `Action` | CS0104 in C#, and GS0547 in G#, at each use of the name. |
+| `[<CompiledName("Cart")>]` on `type cart()`, and `[<CompiledName("Add")>]` on `member _.add` | The type `Cart` and the member `Add`. F# callers keep `cart` and `add`. |
+| `[<CompiledName>]` on a module, on a record field, and on an event member | No effect, and no diagnostic. `module prices`, the field `amount`, and `changed` of `[<CLIEvent>]` keep those names. |
+| `[<CLIEvent>]` on an `IEvent<'T>` member | `+=` in C# and in G#. The handler has the type `FSharpHandler<'T>`: `(object sender, 'T args)`. |
+| Two functions in a module with one `[<CompiledName>]` that differs from each F# name | One name in C# and in G#, with two overloads. In G#, a lambda needs its parameter type: `MapPrice((x int32) -> x * 2, 10)`. `x -> x * 2` is GS0159 with GS0304. |
+| A member named `double`, a keyword of C# | A parse error in C#: CS1525 or CS1073. The caller writes `@double`. |
+| `if isNull (box value) then nullArg (nameof value)` for a `'T` with no constraint | Compiles with `<Nullable>enable</Nullable>`. C# gets `ArgumentNullException` for `null!`. |
+
+These results are about the F# caller, and about the F# source.
+
+| In F# | Result |
+|---|---|
+| Two members with one name: the function form and the delegate form | C# and G# pass a lambda. F# gets FS0041 for a lambda and for a named function. Only a `Func` value goes in. |
+| Two names in F#, and `[<CompiledName>]` with the same name on the delegate form | C# and G# see one name. F# sees two names. A bare lambda goes into the twin of a type. For a module function, it is FS0002: the caller writes `Func<_, _>(...)`. |
+| A member with curried arguments, and another member with the same name | FS0439. A member with overloads takes tupled arguments. |
+| A function with tupled arguments, applied to one argument: `add 1` | FS0001. The call is `add (1, 2)`. |
+| `Some 37` for a `?age: int` argument: `ada.With(Some 37)`, or `ada.With(age = Some 37)` | FS0001. The caller writes `ada.With(37)`, `ada.With(age = 37)`, or `ada.With(?age = Some 37)`. For `[<Struct>] ?age: int`, the last form is `?age = ValueSome 37`. |
+| `null` for a `?name: string` argument: `ada.With(null, 37)` | FS3261 with `<Nullable>enable</Nullable>`. Without it, the method receives `Some null`. |
+| `?name = name |> Option.ofObj` in a call | FS0734. The expression needs parentheses, or a `let` first. |
+| `[<CompiledName("adjust")>]` on `adjust` and on `adjustFunc`, in a module | FS0037. A compiled name cannot be the F# name of the other function. In a type, the same form compiles. |
+| An optional argument before a required one | FS1212. The optional arguments come last. |
+| `isNull v` where F# knows that `v` is not null, such as `v` out of `Some` | FS3261. Write `isNull (v: string \| null)` or `Object.ReferenceEquals(v, null)`. |
+
+In G#, `await` in `Main` is GS0574. The body goes into an `async func`, and `Main` calls it with `.Result`.
+
+**Test of the skill.** The skill was tested three times, with three prompts each time. Each prompt
+ran in a new context, on a scratch project outside the repository. The prompts were:
+
+1. Make a small F# library comfortable from C#, and from G# when that is cheap.
+2. Explain and fix two errors of a C# caller: CS1660 and CS1061.
+3. Review a file that a G# developer cannot use, and fix it.
+
+Each of the nine runs loaded the skill, and ended with clean builds of the consumers that it built.
+The first round gave the four results for the F# caller, the names of the constructor parameters,
+GS0574, and the note that the package is not on nuget.org. The second round used the consumer
+templates and the audit script of the skill.
+
+The third round ran after the rules for functions and for optional arguments changed. All of its
+checks pass: 20 in C#, 18 in G#, and 16 in F# for the first prompt; a clean C# build and 5 checks
+in F# for the second; 11 in G#, 7 in F#, and 1 in C# for the third. That round gave the limits of
+`[<CompiledName>]`, the parameter type of a G# lambda where overloads share a name, FS0037 on a
+shared compiled name, and `dotnet run --file` for the audit script. Each was compiled again before
+it went into the skill.
 
 ## Results that depend on the compiler version
 
@@ -340,14 +529,27 @@ The G# results are the behavior of `Gsharp.NET.Sdk` 0.6.46:
 - A member name that is a G# reserved word stops the lexer (GS0005).
 - G# cannot call C# 14 extension properties or static extension members.
 - Two extension methods with the same signature in scope make a call ambiguous (GS0160).
+- G# cannot call `GetAwaiter` as an extension method. `await` on an F# `Async<T>` is still GS0133. Use `AsTask`.
+
+The C# results are the behavior of the C# compiler 5.12.0, unless a result names another version:
+
+- A `net10.0` project gets C# 14 by default, in the .NET 11 SDK too. C# 15 is the default for `net11.0`. The .NET 10 SDK has no C# 15: `-p:LangVersion=15` is CS1617 there.
+- With language version 15, the compiler reads `IsClosedTypeAttribute` on a type from another assembly, with the attribute type declared in that assembly. With language version 14, it gives no check of a `switch`, and it refuses a subclass of the type in the same way (CS9382).
+- A collection expression for an F# type needs a `CollectionBuilder` attribute on the type. `FSharpList<T>` and `FSharpSet<T>` have one in FSharp.Core 11. `FSharpMap<K,V>` has none.
+- C# does not infer `T` of a `Nullable<T>` parameter from a value that is not nullable (CS0452, CS0411).
+- A static extension member is compiled to a static method on the container class. That method has no null state for a parameter of a type parameter type.
 
 The F# results are the behavior of F# 11.0:
 
 - Without `<Nullable>enable</Nullable>`, the F# compiler writes no nullable annotation.
 - `isNull` in an `if` does not remove a null state.
 - A generic `T?` result from C# loses its null state without an annotation.
+- A C# member with an unconstrained `T?`, called with a value-type argument, is FS3265.
 - F# writes no null state at a position that has a type parameter type.
 - `[<Extension>]` on an F# type needs `Sealed` and `AbstractClass` for G#.
+- A function that returns a lambda is compiled to one static method with all the parameters. `multiplyBy` has the parameters `factor` and `x`, and `makeAdder` has three. Only a parameter of a function type is a `FSharpFunc`: `apply(f, x)`. A caller needs `ToFSharpFunc` only for an argument of a function type.
+- Two members with one name in F#, the function form and the delegate form, make a call from F# with a lambda or with a named function FS0041.
+- A member with curried arguments cannot have an overload. The diagnostic is FS0439.
 
 ## Sources
 
