@@ -48,8 +48,10 @@ module Nullability =
     /// get 'T | null' on an unconstrained 'T. This is the shape of C# 'T?'.
     /// </summary>
     let firstOrDefault<'T> (items: 'T array) =
-        if items.Length = 0 then Unchecked.withNull (Unchecked.defaultof<'T>)
-        else Unchecked.withNull items[0]
+        if items.Length = 0 then
+            Unchecked.withNull (Unchecked.defaultof<'T>)
+        else
+            Unchecked.withNull items[0]
 
     /// Consumes a nullable annotation from the base class library.
     /// Metadata annotates 'Console.ReadLine' as 'string?', so F# reads it as 'string | null'.

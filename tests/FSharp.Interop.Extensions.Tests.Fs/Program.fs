@@ -57,11 +57,11 @@ let main _ =
 
     printfn "== normal F# code with the namespace open =="
     // The F# module functions and the F# pattern matching must still resolve as before.
-    check (Option.isSome(Option.map ((*) 2) (Some 21))) "Option.map and Option.isSome"
+    check (Option.isSome (Option.map ((*) 2) (Some 21))) "Option.map and Option.isSome"
     check (List.sum [ 1; 2; 3 ] = 6) "List.sum"
-    check (Options.tryParseInt("42") |> Option.defaultValue 0 = 42) "Option.defaultValue"
+    check (Options.tryParseInt ("42") |> Option.defaultValue 0 = 42) "Option.defaultValue"
 
-    match Options.validateAge(1) with
+    match Options.validateAge (1) with
     | Ok ageValue -> check (ageValue = 1) "F# pattern matching on Result"
     | Error _ -> check false "F# pattern matching on Result"
 

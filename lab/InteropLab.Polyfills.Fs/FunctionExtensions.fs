@@ -12,12 +12,10 @@ open System.Runtime.CompilerServices
 type FunctionExtensions =
 
     [<Extension>]
-    static member ToFSharpFunc(func: Func<'T, 'TResult>) : ('T -> 'TResult) =
-        FuncConvert.FromFunc func
+    static member ToFSharpFunc(func: Func<'T, 'TResult>) : ('T -> 'TResult) = FuncConvert.FromFunc func
 
     [<Extension>]
-    static member ToFSharpFunc(func: Func<'T1, 'T2, 'TResult>) : ('T1 -> 'T2 -> 'TResult) =
-        FuncConvert.FromFunc func
+    static member ToFSharpFunc(func: Func<'T1, 'T2, 'TResult>) : ('T1 -> 'T2 -> 'TResult) = FuncConvert.FromFunc func
 
     [<Extension>]
     static member ToFSharpFunc(func: Func<'T1, 'T2, 'T3, 'TResult>) : ('T1 -> 'T2 -> 'T3 -> 'TResult) =
@@ -25,17 +23,14 @@ type FunctionExtensions =
 
     /// <summary>A function with no parameter becomes 'unit -> 'T'.</summary>
     [<Extension>]
-    static member ToFSharpFunc(func: Func<'T>) : (unit -> 'T) =
-        FuncConvert.FromFunc func
+    static member ToFSharpFunc(func: Func<'T>) : (unit -> 'T) = FuncConvert.FromFunc func
 
     /// <summary>An action becomes 'unit -> unit'.</summary>
     [<Extension>]
-    static member ToFSharpFunc(action: Action) : (unit -> unit) =
-        FuncConvert.FromAction action
+    static member ToFSharpFunc(action: Action) : (unit -> unit) = FuncConvert.FromAction action
 
     [<Extension>]
-    static member ToFSharpFunc(action: Action<'T>) : ('T -> unit) =
-        FuncConvert.FromAction action
+    static member ToFSharpFunc(action: Action<'T>) : ('T -> unit) = FuncConvert.FromAction action
 
     [<Extension>]
     static member ToFunc(func: ('T -> 'TResult)) : Func<'T, 'TResult> =
@@ -51,8 +46,7 @@ type FunctionExtensions =
 
     /// <summary>Calls a curried two-argument function with plain arguments.</summary>
     [<Extension>]
-    static member Invoke(func: ('T1 -> 'T2 -> 'TResult), arg1: 'T1, arg2: 'T2) : 'TResult =
-        func arg1 arg2
+    static member Invoke(func: ('T1 -> 'T2 -> 'TResult), arg1: 'T1, arg2: 'T2) : 'TResult = func arg1 arg2
 
     [<Extension>]
     static member Invoke(func: ('T1 -> 'T2 -> 'T3 -> 'TResult), arg1: 'T1, arg2: 'T2, arg3: 'T3) : 'TResult =
@@ -60,15 +54,12 @@ type FunctionExtensions =
 
     /// <summary>Calls a function that takes unit.</summary>
     [<Extension>]
-    static member Invoke(func: (unit -> 'TResult)) : 'TResult =
-        func ()
+    static member Invoke(func: (unit -> 'TResult)) : 'TResult = func ()
 
     /// <summary>Calls an F# action that takes unit.</summary>
     [<Extension>]
-    static member Run(action: (unit -> unit)) : unit =
-        action ()
+    static member Run(action: (unit -> unit)) : unit = action ()
 
     /// <summary>Partial application: supplies the first argument.</summary>
     [<Extension>]
-    static member Apply(func: ('T1 -> 'T2 -> 'TResult), arg1: 'T1) : ('T2 -> 'TResult) =
-        func arg1
+    static member Apply(func: ('T1 -> 'T2 -> 'TResult), arg1: 'T1) : ('T2 -> 'TResult) = func arg1

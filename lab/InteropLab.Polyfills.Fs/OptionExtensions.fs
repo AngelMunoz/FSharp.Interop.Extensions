@@ -16,12 +16,10 @@ open System.Runtime.CompilerServices
 type OptionExtensions =
 
     [<Extension>]
-    static member IsSome(option: 'T option) : bool =
-        Option.isSome option
+    static member IsSome(option: 'T option) : bool = Option.isSome option
 
     [<Extension>]
-    static member IsNone(option: 'T option) : bool =
-        Option.isNone option
+    static member IsNone(option: 'T option) : bool = Option.isNone option
 
     /// <summary>The value, or 'default' for 'None'.</summary>
     [<Extension>]
@@ -30,16 +28,14 @@ type OptionExtensions =
 
     /// <summary>The value, or the given fallback for 'None'.</summary>
     [<Extension>]
-    static member GetValueOrDefault(option: 'T option, fallback: 'T) : 'T =
-        Option.defaultValue fallback option
+    static member GetValueOrDefault(option: 'T option, fallback: 'T) : 'T = Option.defaultValue fallback option
 
     [<Extension>]
     static member Where(option: 'T option, predicate: Func<'T, bool>) : 'T option =
         Option.filter predicate.Invoke option
 
     [<Extension>]
-    static member Map(option: 'T option, map: Func<'T, 'TResult>) : 'TResult option =
-        Option.map map.Invoke option
+    static member Map(option: 'T option, map: Func<'T, 'TResult>) : 'TResult option = Option.map map.Invoke option
 
     [<Extension>]
     static member Bind(option: 'T option, bind: Func<'T, 'TResult option>) : 'TResult option =
@@ -53,8 +49,7 @@ type OptionExtensions =
         | None -> none.Invoke()
 
     [<Extension>]
-    static member Iterate(option: 'T option, action: Action<'T>) : unit =
-        Option.iter action.Invoke option
+    static member Iterate(option: 'T option, action: Action<'T>) : unit = Option.iter action.Invoke option
 
     /// <summary>Zero or one elements. This lets LINQ and 'foreach' handle 'None'.</summary>
     [<Extension>]
@@ -62,13 +57,11 @@ type OptionExtensions =
         Option.toArray option :> IEnumerable<'T>
 
     [<Extension>]
-    static member ToNullable(option: 'T option) : Nullable<'T> =
-        Option.toNullable option
+    static member ToNullable(option: 'T option) : Nullable<'T> = Option.toNullable option
 
     // These two are plain static methods. They have no 'Extension' attribute,
     // the same as in the C# version.
-    static member OfNullable(value: Nullable<'T>) : 'T option =
-        Option.ofNullable value
+    static member OfNullable(value: Nullable<'T>) : 'T option = Option.ofNullable value
 
     static member OfObj<'T when 'T: not null and 'T: not struct>(value: 'T | null) : 'T option =
         match value with
@@ -90,8 +83,7 @@ type OptionExtensions =
         | None -> null
 
     [<Extension>]
-    static member ToValueOption(option: 'T option) : 'T voption =
-        Option.toValueOption option
+    static member ToValueOption(option: 'T option) : 'T voption = Option.toValueOption option
 
 /// <summary>Extension methods for the F# ValueOption type. In F# source the type is 'voption'.</summary>
 [<Extension; Sealed; AbstractClass>]
@@ -132,5 +124,4 @@ type ValueOptionExtensions =
         | ValueNone -> None
 
     [<Extension>]
-    static member ToNullable(option: 'T voption) : Nullable<'T> =
-        ValueOption.toNullable option
+    static member ToNullable(option: 'T voption) : Nullable<'T> = ValueOption.toNullable option

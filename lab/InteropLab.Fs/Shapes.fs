@@ -15,34 +15,34 @@ type s
 /// and read-only properties. Other languages cannot use the F# copy-and-update
 /// syntax ('with') on this type.
 /// </summary>
-type Person =
-    { Name: string
-      Age: int }
+type Person = { Name: string; Age: int }
 
 /// <summary>A generic record.</summary>
-type Box<'T> =
-    { Value: 'T }
+type Box<'T> = { Value: 'T }
 
 /// <summary>A record with a nullable field. C# sees 'Person? Owner'.</summary>
 type Account =
-    { Number: string
-      Owner: Person | null }
+    { Number: string; Owner: Person | null }
 
 /// <summary>
 /// A record whose field names are G# reserved words. The names are legal in
 /// F# and in C#. This shows what a G# consumer can do with them.
 /// </summary>
 type Widget =
-    { id: int
-      map: string
-      select: bool
-      go: int }
+    {
+        id: int
+        map: string
+        select: bool
+        go: int
+    }
 
 /// <summary>A struct record. Compiles to a value type.</summary>
 [<Struct>]
 type StructPoint =
-    { X: float
-      Y: float }
+    {
+        X: float
+        Y: float
+    }
 
     member this.Length = sqrt (this.X * this.X + this.Y * this.Y)
 
@@ -99,7 +99,7 @@ type Counter(start: int) =
         changed.Trigger value
 
     /// A curried member. The compiler emits a method with two parameters.
-    member _.AddCurried(amount: int) (times: int) =
+    member _.AddCurried (amount: int) (times: int) =
         value <- value + amount * times
         value
 

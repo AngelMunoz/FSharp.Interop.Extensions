@@ -26,7 +26,9 @@ module Functions =
     let force (thunk: unit -> int) : int = thunk ()
 
     /// Takes a function that returns unit.
-    let runTwice (action: unit -> unit) : unit = action (); action ()
+    let runTwice (action: unit -> unit) : unit =
+        action ()
+        action ()
 
     /// <summary>
     /// Takes unit only. The compiler emits a static method with no parameters.

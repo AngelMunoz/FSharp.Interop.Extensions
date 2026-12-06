@@ -14,15 +14,15 @@ type ModelExtensions =
 
     /// <summary>A copy of the record with a new age. F# can use the 'with' syntax here.</summary>
     [<Extension>]
-    static member WithAge(person: Person, age: int) : Person =
-        { person with Age = age }
+    static member WithAge(person: Person, age: int) : Person = { person with Age = age }
 
     [<Extension>]
-    static member WithName(person: Person, name: string) : Person =
-        { person with Name = name }
+    static member WithName(person: Person, name: string) : Person = { person with Name = name }
 
     [<Extension>]
-    static member Match(shape: Shape, circle: Func<float, 'TResult>, rectangle: Func<float, float, 'TResult>, point: Func<'TResult>) : 'TResult =
+    static member Match
+        (shape: Shape, circle: Func<float, 'TResult>, rectangle: Func<float, float, 'TResult>, point: Func<'TResult>)
+        : 'TResult =
         match shape with
         | Circle r -> circle.Invoke r
         | Rectangle(w, h) -> rectangle.Invoke(w, h)
@@ -36,5 +36,4 @@ type ModelExtensions =
 
     /// <summary>'Widget.map' has a name that is a reserved word in G#.</summary>
     [<Extension>]
-    static member GetMap(widget: Widget) : string =
-        widget.map
+    static member GetMap(widget: Widget) : string = widget.map

@@ -17,15 +17,16 @@ module Misc =
     let speed (distance: float<m>) (time: float<s>) : float<m / s> = distance / time
 
     /// byref parameter. C# and G# must pass 'ref'.
-    let tryParseRef(text: string, result: byref<int>) : bool = Int32.TryParse(text, &result)
+    let tryParseRef (text: string, result: byref<int>) : bool = Int32.TryParse(text, &result)
 
     /// outref parameter. C# and G# must pass 'out'.
-    let tryParseOut(text: string, result: outref<int>) : bool = Int32.TryParse(text, &result)
+    let tryParseOut (text: string, result: outref<int>) : bool = Int32.TryParse(text, &result)
 
     /// An object expression. It implements a standard interface.
     let descending: IComparer<int> =
         { new IComparer<int> with
-            member _.Compare(x, y) = y.CompareTo x }
+            member _.Compare(x, y) = y.CompareTo x
+        }
 
     /// A function that takes unit only.
     let timestamp: unit -> System.DateTime = fun () -> DateTime.UtcNow

@@ -17,7 +17,7 @@ module Collections =
 
     let sampleArray: int array = [| 1; 2; 3 |]
 
-    let sampleSeq: seq<int> = seq { 1 .. 3 }
+    let sampleSeq: seq<int> = seq { 1..3 }
 
     let sampleMap: Map<string, int> = Map.ofList [ "a", 1; "b", 2 ]
 
@@ -28,5 +28,4 @@ module Collections =
     let sampleResizeArray: ResizeArray<int> = ResizeArray [ 1; 2; 3 ]
 
     let people: Person list =
-        [ { Name = "Ada"; Age = 36 }
-          { Name = "Alan"; Age = 41 } ]
+        [ { Name = "Ada"; Age = 36 }; { Name = "Alan"; Age = 41 } ]

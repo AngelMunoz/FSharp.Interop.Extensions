@@ -12,16 +12,14 @@ type AsyncExtensions =
 
     /// <summary>An F# Async as a Task, so that 'await' works.</summary>
     [<Extension>]
-    static member AsTask(computation: Async<'T>) : Task<'T> =
-        Async.StartAsTask computation
+    static member AsTask(computation: Async<'T>) : Task<'T> = Async.StartAsTask computation
 
     [<Extension>]
     static member AsTask(computation: Async<'T>, cancellationToken: CancellationToken) : Task<'T> =
         Async.StartAsTask(computation, cancellationToken = cancellationToken)
 
     [<Extension>]
-    static member ToAsync(task: Task<'T>) : Async<'T> =
-        Async.AwaitTask task
+    static member ToAsync(task: Task<'T>) : Async<'T> = Async.AwaitTask task
 
 /// <summary>Subscriptions for F# events that are not CLI events.</summary>
 [<Extension; Sealed; AbstractClass>]
@@ -34,6 +32,4 @@ type EventExtensions =
     /// </summary>
     [<Extension>]
     static member Subscribe(source: IEvent<Handler<'T>, 'T>, handler: Action<'T>) : IDisposable =
-        source
-        :> IObservable<'T>
-        |> Observable.subscribe handler.Invoke
+        source :> IObservable<'T> |> Observable.subscribe handler.Invoke

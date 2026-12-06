@@ -13,11 +13,15 @@ type ResultExtensions =
         Result.map map.Invoke result
 
     [<Extension>]
-    static member MapError(result: Result<'T, 'TError>, mapError: Func<'TError, 'TResultError>) : Result<'T, 'TResultError> =
+    static member MapError
+        (result: Result<'T, 'TError>, mapError: Func<'TError, 'TResultError>)
+        : Result<'T, 'TResultError> =
         Result.mapError mapError.Invoke result
 
     [<Extension>]
-    static member Bind(result: Result<'T, 'TError>, bind: Func<'T, Result<'TResult, 'TError>>) : Result<'TResult, 'TError> =
+    static member Bind
+        (result: Result<'T, 'TError>, bind: Func<'T, Result<'TResult, 'TError>>)
+        : Result<'TResult, 'TError> =
         Result.bind bind.Invoke result
 
     /// <summary>
@@ -25,7 +29,9 @@ type ResultExtensions =
     /// ('ErrorValue' on Ok, 'ResultValue' on Error) cannot occur.
     /// </summary>
     [<Extension>]
-    static member Match(result: Result<'T, 'TError>, ok: Func<'T, 'TResult>, error: Func<'TError, 'TResult>) : 'TResult =
+    static member Match
+        (result: Result<'T, 'TError>, ok: Func<'T, 'TResult>, error: Func<'TError, 'TResult>)
+        : 'TResult =
         match result with
         | Ok value -> ok.Invoke value
         | Error e -> error.Invoke e
@@ -60,13 +66,21 @@ type ResultExtensions =
 type ChoiceExtensions =
 
     [<Extension>]
-    static member Match(choice: Choice<'T1, 'T2>, choice1: Func<'T1, 'TResult>, choice2: Func<'T2, 'TResult>) : 'TResult =
+    static member Match
+        (choice: Choice<'T1, 'T2>, choice1: Func<'T1, 'TResult>, choice2: Func<'T2, 'TResult>)
+        : 'TResult =
         match choice with
         | Choice1Of2 value -> choice1.Invoke value
         | Choice2Of2 value -> choice2.Invoke value
 
     [<Extension>]
-    static member Match(choice: Choice<'T1, 'T2, 'T3>, choice1: Func<'T1, 'TResult>, choice2: Func<'T2, 'TResult>, choice3: Func<'T3, 'TResult>) : 'TResult =
+    static member Match
+        (
+            choice: Choice<'T1, 'T2, 'T3>,
+            choice1: Func<'T1, 'TResult>,
+            choice2: Func<'T2, 'TResult>,
+            choice3: Func<'T3, 'TResult>
+        ) : 'TResult =
         match choice with
         | Choice1Of3 value -> choice1.Invoke value
         | Choice2Of3 value -> choice2.Invoke value

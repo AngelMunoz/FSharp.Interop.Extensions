@@ -15,12 +15,10 @@ module SourceFixes =
     /// </summary>
     type Validator =
         /// The form for F# callers.
-        static member Validate(check: int -> Result<int, string>, age: int) : Result<int, string> =
-            check age
+        static member Validate(check: int -> Result<int, string>, age: int) : Result<int, string> = check age
 
         /// The form for C# and G# callers.
-        static member Validate(check: Func<int, Result<int, string>>, age: int) : Result<int, string> =
-            check.Invoke age
+        static member Validate(check: Func<int, Result<int, string>>, age: int) : Result<int, string> = check.Invoke age
 
     /// <summary>Fix 2: an optional argument that is optional in C# and G# too.</summary>
     type Stepper(start: int) =

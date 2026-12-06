@@ -31,8 +31,7 @@ module Options =
     let validateAge (age: int) : Result<int, string> =
         if age < 0 then Error "age must not be negative" else Ok age
 
-    let mapResult (f: int -> string) (value: Result<int, string>) : Result<string, string> =
-        Result.map f value
+    let mapResult (f: int -> string) (value: Result<int, string>) : Result<string, string> = Result.map f value
 
     let defaultResult (fallback: int) (value: Result<int, string>) : int =
         match value with
